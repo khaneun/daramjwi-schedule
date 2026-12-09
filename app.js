@@ -62,6 +62,18 @@ function load() {
 function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
 
 let data = load();
+
+/* 매주 월요일이 되면 자동으로 새 주 시작: 지난주 도토리를 모은 도토리에 더하고 숙제를 다시 "할 일"로 */
+function rollWeek() {
+  const thisMon = mondayOf(new Date());
+  if (!data.homework.weekOf || data.homework.weekOf >= thisMon) return false;
+  const got = STAMP_DAYS.filter((k) => stampEarned(k)).length;
+  data.acorns.pastTotal += got;
+  WEEK.forEach(([k]) => { data.homework.week[k] = (data.homework.week[k] || []).map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
+  data.homework.weekOf = thisMon;
+  save();
+  return true;
+}
 const ui = { tab: 'kid', kidTab: 'now', hwDay: null, sel: null, pSeg: 'schedule', pDay: null, form: null, unlocked: false, colorIdx: Math.floor(Math.random() * CARD_COLORS.length), toast: '', celebrate: null };
 
 /* ---------- 계산 ---------- */
@@ -95,7 +107,7 @@ function nowStatus(date) {
     s = { type: 'home', icon: '🏠', label: weekend ? '오늘은 쉬는 날' : '지금은 집으로', place: '집', time: nxtOut ? '다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : (weekend ? '주말 숙제를 확인해요' : '오늘 일정 끝! 수고했어요') };
   }
   s.tint = s.type === 'home' ? TYPE.home : CARD_COLORS[ui.colorIdx];
-  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + ' ' + (i.icon ? i.icon + ' ' : '') + (i.memo || i.place), on, past, C }; });
+  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + '~' + short(i.end) + ' ' + (i.icon ? i.icon + ' ' : '') + (i.memo || i.place), on, past, C }; });
   s.key = key; s.weekend = weekend;
   return s;
 }
@@ -226,7 +238,7 @@ function parentHTML() {
     h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 화면의 주말 칸에 다시 나와요.</p>';
   } else {
     const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
-    h += '<div class="box"><h3>새 주 시작하기</h3><p>이번 주(' + esc(data.homework.weekOf) + ' 시작) 도토리 ' + got + '개를 모은 도토리에 더하고, 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요.</p><button class="btn primary" data-act="newWeek">새 주 시작</button></div>';
+    h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 지난주 도토리를 모은 도토리에 더하고, 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 이번 주(' + esc(data.homework.weekOf) + ' 시작)에 모은 도토리는 지금 ' + got + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
       '<div class="row2"><button class="btn" data-act="export">파일로 저장</button><label class="btn" style="display:flex;align-items:center;justify-content:center">파일 가져오기<input id="importFile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>' +
       '<label class="f">또는 파일 내용을 붙여넣기<textarea id="pasteBox" placeholder="{ &quot;schedule&quot;: ..., &quot;homework&quot;: ... }"></textarea></label><button class="btn" data-act="paste">붙여넣은 내용 가져오기</button></div>';
@@ -371,14 +383,6 @@ const act = {
     }
     save(); ui.form = null; render();
   },
-  newWeek: () => {
-    if (!confirm('새 주를 시작할까요? 모든 숙제가 다시 "할 일"이 돼요.')) return;
-    const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
-    data.acorns.pastTotal += got;
-    WEEK.forEach(([k]) => { data.homework.week[k] = data.homework.week[k].map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
-    data.homework.weekOf = mondayOf(new Date());
-    save(); toast('새 주를 시작했어요. 도토리 ' + got + '개를 모았어요!');
-  },
   export: () => download('daramjwi-data.json', exportText(), 'application/json'),
   paste: () => { const t = field('pasteBox'); if (t) importText(t); },
   setName: () => { data.settings.kidName = field('kidName').slice(0, 20); save(); toast('이름을 저장했어요'); },
@@ -431,13 +435,14 @@ document.addEventListener('pointercancel', endDrag);
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-card]')) e.preventDefault(); });
 
 /* ---------- 시작 ---------- */
+rollWeek();
 render();
 // 처음 열 때 기본 일정 파일(앱에 들어 있을 때만)을 불러옵니다.
 if (!localStorage.getItem(STORE_KEY)) {
   fetch('default-data.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
-    if (d && !localStorage.getItem(STORE_KEY)) { data = normalize(d); save(); render(); }
+    if (d && !localStorage.getItem(STORE_KEY)) { data = normalize(d); data.homework.weekOf = mondayOf(new Date()); save(); render(); }
   }).catch(() => {});
 }
-setInterval(() => { if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
+setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rollWeek(); if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -30,6 +30,38 @@ const STORE_KEY = 'daramjwi-data-v1';
 const PIN_KEY = 'daramjwi-pin';
 const STAMP_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'weekend'];
 
+/* 날씨 지역 (Open-Meteo, 키 없이 무료) */
+const PLACES = {
+  '서울': [37.566, 126.978], '서울 강남·서초': [37.497, 127.028], '서울 송파·강동': [37.514, 127.106], '서울 노원·도봉': [37.654, 127.056], '서울 마포·서대문': [37.556, 126.910], '서울 양천·강서': [37.528, 126.856],
+  '성남 분당': [37.383, 127.119], '성남': [37.420, 127.127], '수원': [37.264, 127.029], '용인 수지': [37.322, 127.098], '고양 일산': [37.658, 126.770], '하남': [37.539, 127.215], '안양': [37.394, 126.957], '부천': [37.504, 126.766], '인천': [37.456, 126.705], '인천 송도': [37.392, 126.639], '김포': [37.615, 126.716], '남양주': [37.636, 127.216], '화성 동탄': [37.200, 127.073],
+  '춘천': [37.881, 127.730], '원주': [37.342, 127.920], '강릉': [37.752, 128.876], '청주': [36.642, 127.489], '천안': [36.815, 127.114], '세종': [36.480, 127.289], '대전': [36.351, 127.385],
+  '전주': [35.824, 127.148], '광주': [35.160, 126.851], '대구': [35.871, 128.601], '포항': [36.019, 129.343], '울산': [35.539, 129.311], '창원': [35.228, 128.681], '부산': [35.180, 129.075], '부산 해운대': [35.163, 129.164], '제주': [33.499, 126.531], '서귀포': [33.254, 126.560]
+};
+const WCODE = (c) => c === 0 ? ['☀️', '맑음'] : c <= 2 ? ['🌤️', '구름 조금'] : c === 3 ? ['☁️', '흐림'] : c <= 48 ? ['🌫️', '안개'] : c <= 57 ? ['🌦️', '이슬비'] : c <= 67 ? ['🌧️', '비'] : c <= 77 ? ['🌨️', '눈'] : c <= 82 ? ['🌦️', '소나기'] : c <= 86 ? ['🌨️', '눈'] : ['⛈️', '천둥번개'];
+const WX_KEY = 'daramjwi-weather';
+let wx = null; try { wx = JSON.parse(localStorage.getItem(WX_KEY)); } catch (e) { wx = null; }
+let wxBusy = false;
+async function loadWeather(force) {
+  const place = (data && data.settings.place) || '서울'; const ll = PLACES[place] || PLACES['서울'];
+  if (wxBusy || (!force && wx && wx.place === place && Date.now() - wx.at < 30 * 60000)) return;
+  wxBusy = true;
+  try {
+    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + ll[0] + '&longitude=' + ll[1] + '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1';
+    const r = await fetch(u); if (!r.ok) throw new Error(r.status);
+    const j = await r.json();
+    wx = { place, at: Date.now(), t: Math.round(j.current.temperature_2m), code: j.current.weather_code, max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), pop: j.daily.precipitation_probability_max[0] };
+    localStorage.setItem(WX_KEY, JSON.stringify(wx));
+    if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.form && !ui.sel) render();
+  } catch (e) { /* 인터넷이 없으면 지난 날씨를 그대로 보여줘요 */ } finally { wxBusy = false; }
+}
+function weatherHTML() {
+  if (!wx || Date.now() - wx.at > 6 * 3600000) return '';
+  const [ic, label] = WCODE(wx.code);
+  return '<div class="wx"><div class="wx-main"><span class="wx-ic">' + ic + '</span><span class="jua wx-t">' + wx.t + '°</span></div>' +
+    '<div class="wx-sub">' + label + ' · ' + wx.max + '° / ' + wx.min + '°</div>' +
+    (wx.pop >= 50 ? '<div class="wx-umb">☂️ 우산 챙겨요</div>' : '<div class="wx-sub">' + esc(wx.place) + '</div>') + '</div>';
+}
+
 /* ---------- 작은 도구들 ---------- */
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = (t) => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
@@ -41,7 +73,7 @@ const mondayOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.get
 const emptyWeek = () => ({ mon: [], tue: [], wed: [], thu: [], fri: [] });
 
 function emptyData() {
-  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '' } };
+  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
 }
 function normalize(d) {
   const out = emptyData();
@@ -57,6 +89,7 @@ function normalize(d) {
   const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
   if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
+  if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
   return out;
 }
 function load() {
@@ -130,7 +163,7 @@ function rollWeek() {
   save();
   return true;
 }
-const ui = { tab: 'kid', kidTab: 'now', hwDay: null, sel: null, pSeg: 'schedule', pDay: null, form: null, unlocked: false, colorIdx: Math.floor(Math.random() * CARD_COLORS.length), toast: '', celebrate: null };
+const ui = { tab: 'kid', kidTab: 'now', hwDay: null, sel: null, pSeg: 'schedule', pDay: null, form: null, unlocked: false, colorIdx: Math.floor(Math.random() * CARD_COLORS.length), toast: '', celebrate: null, poke: null };
 
 /* ---------- 계산 ---------- */
 function sortedItems(k) { return (data.schedule.week[k] || []).slice().sort((a, b) => toMin(a.start) - toMin(b.start)); }
@@ -184,8 +217,36 @@ function acornSVG(size, filled) {
     '<path d="M-14 -1 C-14 -10 -7 -14 0 -14 C7 -14 14 -10 14 -1 C14 1 12 2 10 2 L-10 2 C-12 2 -14 1 -14 -1 Z" fill="' + cap + '" stroke="' + (filled ? 'none' : line) + '" stroke-width="1.6" stroke-dasharray="' + (filled ? '' : '3 3') + '"/>' +
     '<path d="M0 -14 C0 -18 2 -20 4 -21" stroke="' + line + '" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
 }
-function squirrelSVG(size, happy) {
-  return '<img class="squirrel' + (happy ? ' happy' : '') + '" src="squirrel.png" width="' + size + '" height="' + size + '" alt="다람쥐" style="object-fit:contain">';
+/* 다람쥐 기분: 숙제 진행에 따라 모습이 바뀌어요 */
+const MOODS = {
+  ready: { fx: '', lines: ['같이 시작해 볼까?', '오늘 숙제 뭐부터 할래?', '도토리 모으러 가자!'] },
+  pant: { fx: '💦', lines: ['헥헥… 조금만 더!', '휴~ 힘내자!', '거의 반이야, 헥헥'] },
+  hop: { fx: '✨', lines: ['잘하고 있어! 콩콩!', '신난다~ 콩콩!', '조금만 더 하면 도토리!'] },
+  cheer: { fx: '🌟', lines: ['다 했다! 최고야!', '오늘 도토리 받았어!', '우와, 정말 잘했어!'] },
+  sleepy: { fx: '💤', lines: ['졸려… 내일 마저 하자', '하암~ 이제 잘 시간이야', '쿨쿨… 오늘도 수고했어'] },
+  rest: { fx: '💕', lines: ['오늘은 숙제가 없어요!', '푹 쉬자~', '같이 놀자!'] },
+  party: { fx: '🎉', lines: ['축하해!'] }
+};
+const POKES = [['spin', '빙글빙글~'], ['jump', '깜짝이야!'], ['shake', '간지러워~'], ['jump', '도토리 줄래?'], ['spin', '헤헤!']];
+function squirrelMood(now) {
+  const di = now.getDay(); const day = di === 0 || di === 6 ? 'weekend' : KEYS[di];
+  const list = hwList(day); const total = list.length;
+  const done = list.filter((x) => x.status === 'done' && (day !== 'weekend' || x.weekendDone)).length;
+  if (!total) return 'rest';
+  if (stampEarned(day)) return 'cheer';
+  if (now.getHours() >= 21 || now.getHours() < 6) return 'sleepy';
+  if (done / total >= 0.5) return 'hop';
+  if (done > 0) return 'pant';
+  return 'ready';
+}
+function squirrelSVG(size, mood, talk) {
+  if (mood === true) mood = 'party'; if (!mood) mood = 'ready';
+  const M = MOODS[mood] || MOODS.ready; const poke = ui.poke;
+  const line = talk ? (poke ? poke[1] : M.lines[new Date().getMinutes() % M.lines.length]) : '';
+  return '<div class="sq-wrap" data-act="poke" style="width:' + size + 'px;height:' + size + 'px">' +
+    '<img class="squirrel sq-' + (poke ? poke[0] : mood) + '" src="squirrel.png" draggable="false" width="' + size + '" height="' + size + '" alt="다람쥐" style="object-fit:contain">' +
+    (M.fx ? '<span class="sq-fx sq-fx-' + mood + '">' + M.fx + '</span>' : '') +
+    (line ? '<span class="sq-talk">' + esc(line) + '</span>' : '') + '</div>';
 }
 const kidIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>';
 const lockIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
@@ -206,7 +267,7 @@ function hasAnySchedule() { return WEEK.some(([k]) => (data.schedule.week[k] || 
 
 function kidNowHTML() {
   const d = new Date(); const s = nowStatus(d); const T = s.tint;
-  let h = '<header class="top" style="padding-top:12px"><div class="date jua">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</div><div class="clock jua">' + clock(d) + '</div></header>';
+  let h = '<header class="top" style="padding-top:12px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><div class="date jua">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</div><div class="clock jua">' + clock(d) + '</div></div>' + weatherHTML() + '</header>';
   if (!hasAnySchedule()) return h + '<div class="welcome">아직 일정이 없어요.<br>부모 탭에서 일정을 넣거나, 설정에서 일정 파일을 가져와 주세요.</div>';
   s.ranges.filter((r) => !(s.type === 'event' && r.title === s.place)).forEach((r) => { h += '<div class="ev-banner">' + esc(r.icon || '📅') + ' ' + esc(r.title) + ' <span>' + md(r.from) + ' ~ ' + md(r.to) + '</span></div>'; });
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
@@ -226,7 +287,7 @@ function acornBoardHTML() {
   const st = stamps(); const now = new Date();
   const n = monthAcorns(now); const big = Math.floor(n / 5); const small = n % 5;
   let h = '<section class="box" style="margin:12px 16px 0;align-items:center;text-align:center">' +
-    '<div style="display:flex;align-items:center;gap:10px">' + squirrelSVG(84, big > 0) + '<div style="text-align:left"><div class="jua" style="font-size:22px">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div>' +
+    '<div style="display:flex;align-items:center;gap:10px;margin-top:22px">' + squirrelSVG(84, squirrelMood(now), true) + '<div style="text-align:left"><div class="jua" style="font-size:22px">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div>' +
     '<div class="muted" style="font-size:13px;margin-top:2px">숙제를 다 하면 그날 도토리를 받아요. 5개가 모이면 큰 도토리가 돼요!</div></div></div>' +
     '<div class="acorn-stash">';
   for (let i = 0; i < big; i++) h += '<span class="big-acorn">' + acornSVG(56, true) + '</span>';
@@ -323,6 +384,7 @@ function parentHTML() {
       : '<p>엄마·아빠 폰과 아이 폰을 같은 가족 코드로 연결하면, 아이가 숙제를 다 한 것을 부모 폰에서 바로 볼 수 있어요. 한 폰에서 "새 가족 코드 만들기"를 누르고, 다른 폰들에서 그 코드를 넣어 주세요.</p>' +
         '<button class="btn primary" data-act="syncNew">새 가족 코드 만들기 (이 폰의 일정·숙제로 시작)</button>' +
         '<div class="row2" style="margin-top:8px"><input id="famCodeIn" type="text" autocapitalize="characters" autocomplete="off" placeholder="가족 코드 넣기" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px;min-width:0;flex:1"><button class="btn" data-act="syncJoin">연결</button></div>') + '</div>';
+    h += '<div class="box"><h3>날씨 지역</h3><p>아이 화면 위쪽 날씨를 어느 지역으로 보여줄지 골라요.</p><select id="placeSel" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 10px;background:#fff;font-size:16px">' + Object.keys(PLACES).map((k) => '<option' + (data.settings.place === k ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></div>';
     h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 도토리는 한 달 동안 모이고, 5개마다 큰 도토리 1개가 돼요. 다음 달 1일에 새로 모아요. 이번 달 도토리는 지금 ' + monthAcorns(new Date()) + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
       '<div class="row2"><button class="btn" data-act="export">파일로 저장</button><label class="btn" style="display:flex;align-items:center;justify-content:center">파일 가져오기<input id="importFile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>' +
@@ -420,6 +482,7 @@ function render() {
   else main = parentHTML();
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
+  const ps = document.getElementById('placeSel'); if (ps) ps.addEventListener('change', () => act.setPlace());
   if (imp) imp.addEventListener('change', () => { const f = imp.files && imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(f); });
   const pin = document.getElementById('pin');
   if (pin) { pin.addEventListener('input', () => { if (pin.value.length === 4) act.unlock(); }); }
@@ -479,6 +542,8 @@ const act = {
   },
   syncNow: async () => { await pull(); if (sync.status === 'ok') push(); rollWeek(); render(); },
   syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; render(); },
+  setPlace: () => { const v = field('placeSel'); if (!PLACES[v] || v === data.settings.place) return; data.settings.place = v; save(); loadWeather(true); toast(v + ' 날씨로 바꿨어요'); },
+  poke: () => { if (ui.poke) return; ui.poke = POKES[Math.floor(Math.random() * POKES.length)]; render(); setTimeout(() => { ui.poke = null; render(); }, 1400); },
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;
@@ -567,6 +632,8 @@ if (!localStorage.getItem(STORE_KEY)) {
   }).catch(() => {});
 }
 setInterval(() => { if (famCode() && !document.hidden) pullAndRender(); }, 15000);
+setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 60000);
+loadWeather();
 setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); loadWeather(); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,6 +1,6 @@
 // 오프라인에서도 열리도록 앱 파일을 휴대폰에 저장해 둡니다.
 // 앱을 고친 뒤에는 아래 VERSION 숫자를 올려야 새 버전이 받아집니다.
-const VERSION = 'daramjwi-v10';
+const VERSION = 'daramjwi-v11';
 const FILES = ['./', 'default-data.json', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'acorn-bg.svg', 'squirrel.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {

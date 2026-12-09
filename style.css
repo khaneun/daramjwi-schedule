@@ -110,6 +110,39 @@ pre.code { margin: 0; padding: 12px; border-radius: 12px; background: #2A211B; c
 .ev-banner { margin: 10px 16px 0; padding: 8px 12px; border-radius: 14px; background: #FCE4EE; color: #8A1F4C; font-weight: 700; font-size: 14px; }
 .ev-banner span { font-weight: 500; font-size: 12px; margin-left: 4px; }
 .squirrel { display: block; flex: none; }
-.squirrel.happy { animation: hop 1.2s ease-in-out infinite; }
-@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .squirrel.happy { animation: none; } }
+.wx { text-align: right; flex: none; padding-bottom: 6px; }
+.wx-main { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
+.wx-ic { font-size: 30px; line-height: 1; }
+.wx-t { font-size: 30px; line-height: 1; }
+.wx-sub { font-size: 12px; color: #5A4A3E; font-weight: 700; margin-top: 2px; }
+.wx-umb { font-size: 12px; font-weight: 700; color: #0B5A7A; background: #DDF1FB; border-radius: 999px; padding: 2px 8px; margin-top: 3px; display: inline-block; }
+.sq-wrap { position: relative; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sq-fx { position: absolute; top: -4px; right: -6px; font-size: 20px; pointer-events: none; }
+.sq-talk { position: absolute; left: 50%; top: -30px; transform: translateX(-30%); white-space: nowrap; background: #fff; border: 1.5px solid #E4DDD3; border-radius: 12px; padding: 3px 9px; font-size: 12px; font-weight: 700; color: #5B3A1E; box-shadow: 0 2px 6px rgba(0,0,0,.06); pointer-events: none; z-index: 2; }
+.sq-hop { animation: sq-hop .55s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes sq-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.06, .92); } 50% { transform: translateY(-14px) scale(.96, 1.05); } 85% { transform: translateY(0) scale(1.04, .95); } }
+.sq-cheer, .sq-party { animation: sq-cheer 1s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes sq-cheer { 0%, 100% { transform: translateY(0) rotate(0); } 25% { transform: translateY(-12px) rotate(-8deg); } 50% { transform: translateY(0) rotate(0); } 75% { transform: translateY(-12px) rotate(8deg); } }
+.sq-pant { animation: sq-pant .5s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes sq-pant { 0%, 100% { transform: scale(1, 1) rotate(-2deg); } 50% { transform: scale(1.04, .95) rotate(2deg); } }
+.sq-sleepy { animation: sq-sleepy 3s ease-in-out infinite; transform-origin: 50% 100%; filter: saturate(.8); }
+@keyframes sq-sleepy { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(5deg) translateY(2px); } }
+.sq-ready, .sq-rest { animation: sq-bob 2.2s ease-in-out infinite; }
+@keyframes sq-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+.sq-spin { animation: sq-spin .8s ease-in-out; }
+@keyframes sq-spin { to { transform: rotate(360deg); } }
+.sq-jump { animation: sq-jump .7s ease-out; }
+@keyframes sq-jump { 0% { transform: translateY(0); } 40% { transform: translateY(-26px) scale(1.05); } 70% { transform: translateY(0) scale(1.08, .9); } 100% { transform: translateY(0); } }
+.sq-shake { animation: sq-shake .6s ease-in-out; }
+@keyframes sq-shake { 0%, 100% { transform: rotate(0); } 20%, 60% { transform: rotate(-10deg); } 40%, 80% { transform: rotate(10deg); } }
+.sq-fx-pant { animation: sq-drop 1s ease-in infinite; }
+@keyframes sq-drop { 0% { transform: translate(0, 0); opacity: 1; } 100% { transform: translate(6px, 18px); opacity: 0; } }
+.sq-fx-hop, .sq-fx-cheer, .sq-fx-party { animation: sq-twinkle .9s ease-in-out infinite; }
+@keyframes sq-twinkle { 0%, 100% { transform: scale(.7) rotate(0); opacity: .6; } 50% { transform: scale(1.2) rotate(20deg); opacity: 1; } }
+.sq-fx-sleepy, .sq-fx-rest { animation: sq-float 2.4s ease-in-out infinite; }
+@keyframes sq-float { 0% { transform: translate(0, 4px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(8px, -14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .squirrel, .sq-fx { animation: none !important; } }
+/* 글자 길게 눌러서 영역 선택(드래그)되지 않게 */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [style*="user-select:all"], pre { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+img, svg { -webkit-user-drag: none; user-drag: none; }

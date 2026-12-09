@@ -107,3 +107,5 @@ pre.code { margin: 0; padding: 12px; border-radius: 12px; background: #2A211B; c
 .acorn-count { font-size: 14px; color: #5B3A1E; margin-top: 6px; }
 .acorn-count b { font-size: 18px; color: #8A4B1F; }
 .acorn-count .muted { font-size: 12px; }
+.ev-banner { margin: 10px 16px 0; padding: 8px 12px; border-radius: 14px; background: #FCE4EE; color: #8A1F4C; font-weight: 700; font-size: 14px; }
+.ev-banner span { font-weight: 500; font-size: 12px; margin-left: 4px; }

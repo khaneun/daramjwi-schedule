@@ -1,6 +1,6 @@
 'use strict';
 /* 다람쥐스케줄 웹앱
-   - 데이터는 이 휴대폰(브라우저) 안에만 저장돼요. 인터넷에 올라가지 않아요.
+   - 데이터는 이 휴대폰 안에 저장돼요. 부모 탭에서 "가족 연동"을 켜면 가족 코드 칸(Firebase)에도 저장돼서 가족 폰끼리 같이 봐요.
    - 일정/숙제는 부모 탭에서 고치거나, 설정에서 파일로 가져올 수 있어요. */
 
 const KEYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -10,7 +10,8 @@ const DAYNAME = { mon: '월', tue: '화', wed: '수', thu: '목', fri: '금', we
 const TYPE = {
   school: { label: '학교', bg: '#E6EFFD', fg: '#1D4E9E' },
   academy: { label: '학원', bg: '#FDEEDC', fg: '#8F4508' },
-  home: { label: '집', bg: '#E3F4EA', fg: '#1F6B40' }
+  home: { label: '집', bg: '#E3F4EA', fg: '#1F6B40' },
+  event: { label: '특별 일정', bg: '#FCE4EE', fg: '#8A1F4C' }
 };
 const LV = {
   1: { label: '하', bg: '#E3F4EA', fg: '#1F6B40' },
@@ -40,7 +41,7 @@ const mondayOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.get
 const emptyWeek = () => ({ mon: [], tue: [], wed: [], thu: [], fri: [] });
 
 function emptyData() {
-  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, settings: { kidName: '' } };
+  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '' } };
 }
 function normalize(d) {
   const out = emptyData();
@@ -53,6 +54,8 @@ function normalize(d) {
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
   if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+  const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
+  if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   return out;
 }
@@ -60,7 +63,49 @@ function load() {
   try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.schedule && d.homework) return normalize(d); } catch (e) { /* 처음 */ }
   return emptyData();
 }
-function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
+function save(fromRemote) {
+  localStorage.setItem(STORE_KEY, JSON.stringify(data));
+  if (!fromRemote) { localStorage.setItem(SYNC_AT_KEY, String(Date.now())); schedulePush(); }
+}
+
+/* ---------- 가족 연동 (Firebase Realtime Database, REST) ----------
+   families/<가족 코드> 아래에 { data, updatedAt } 를 저장해요. 코드를 아는 폰만 읽고 쓸 수 있어요(규칙: 16자 이상 코드). */
+const SYNC_URL = 'https://squirrel-schedule-default-rtdb.asia-southeast1.firebasedatabase.app';
+const SYNC_CODE_KEY = 'daramjwi-family';
+const SYNC_AT_KEY = 'daramjwi-sync-at';
+const sync = { status: '', last: 0, timer: null, busy: false };
+const famCode = () => localStorage.getItem(SYNC_CODE_KEY) || '';
+const localAt = () => Number(localStorage.getItem(SYNC_AT_KEY)) || 0;
+const famURL = (c) => SYNC_URL + '/families/' + encodeURIComponent(c) + '.json';
+function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = new Uint32Array(16); crypto.getRandomValues(r); return Array.from(r, (x) => A[x % A.length]).join(''); }
+const showCode = (c) => c.replace(/(.{4})(?=.)/g, '$1-');
+function schedulePush() { if (!famCode()) return; clearTimeout(sync.timer); sync.timer = setTimeout(push, 700); }
+async function push() {
+  const c = famCode(); if (!c) return;
+  try {
+    const r = await fetch(famURL(c), { method: 'PUT', body: JSON.stringify({ data, updatedAt: localAt() }) });
+    if (!r.ok) throw new Error(r.status);
+    sync.status = 'ok'; sync.last = Date.now();
+  } catch (e) { sync.status = 'off'; }
+}
+async function pull(force) {
+  const c = famCode(); if (!c || sync.busy) return false;
+  sync.busy = true;
+  try {
+    const r = await fetch(famURL(c), { cache: 'no-store' });
+    if (!r.ok) throw new Error(r.status);
+    const v = await r.json();
+    sync.status = 'ok'; sync.last = Date.now();
+    if (v && v.data && (force || Number(v.updatedAt) > localAt())) {
+      data = normalize(v.data); save(true); localStorage.setItem(SYNC_AT_KEY, String(Number(v.updatedAt) || Date.now()));
+      return true;
+    }
+    if (!v || Number(v.updatedAt) < localAt()) push();
+    return false;
+  } catch (e) { sync.status = 'off'; return false; } finally { sync.busy = false; }
+}
+const idle = () => !ui.form && !ui.sel && !ui.celebrate && !drag && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+async function pullAndRender() { if (await pull()) { rollWeek(); if (idle()) render(); } }
 
 let data = load();
 
@@ -98,11 +143,16 @@ function hwList(day) { return day === 'weekend' ? makeupList() : (data.homework.
 function stampEarned(day) { return hwList(day).every((x) => x.status === 'done' && (day === 'weekend' || !x.weekendDone)); }
 function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
 
+const md = (ds) => { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; };
+function rangesOn(ds) { return data.events.filter((e) => e.kind === 'range' && e.from <= ds && ds <= e.to); }
+function timedOn(ds) { return data.events.filter((e) => e.kind === 'time' && e.date === ds).map((e) => ({ id: e.id, start: e.start, end: e.end, type: 'event', place: e.title, icon: e.icon || '📅', memo: e.memo, bring: '' })); }
 function nowStatus(date) {
   const di = date.getDay(); const key = KEYS[di]; const weekend = di === 0 || di === 6;
   const mins = date.getHours() * 60 + date.getMinutes();
-  const items = weekend ? [] : sortedItems(key);
-  const cur = items.find((i) => toMin(i.start) <= mins && mins < toMin(i.end));
+  const ds = ymd(date); const ranges = rangesOn(ds); const off = ranges.find((r) => r.skip);
+  const items = (weekend || off ? [] : sortedItems(key)).concat(timedOn(ds)).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const inNow = (i) => toMin(i.start) <= mins && mins < toMin(i.end);
+  const cur = items.find((i) => i.type === 'event' && inNow(i)) || items.find(inNow);
   const nxt = items.find((i) => toMin(i.start) > mins);
   const nxtOut = items.find((i) => toMin(i.start) > mins && i.type !== 'home');
   const prev = items.slice().reverse().find((i) => toMin(i.end) <= mins);
@@ -116,9 +166,11 @@ function nowStatus(date) {
     s = { type: nxt.type, icon: nxt.icon, label: '이동해요! 다음 장소로', place: nxt.place, time: short(nxt.start) + ' 시작 · ' + (toMin(nxt.start) - mins) + '분 남았어요', bring: nxt.bring };
   } else {
     s = { type: 'home', icon: '🏠', label: weekend ? '오늘은 쉬는 날' : '지금은 집으로', place: '집', time: nxtOut ? '다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : (weekend ? '주말 숙제를 확인해요' : '오늘 일정 끝! 수고했어요') };
+    if (off) s = { type: 'event', icon: off.icon || '🌴', label: '오늘은 특별한 날', place: off.title, time: md(off.from) + ' ~ ' + md(off.to) + (nxtOut ? ' · 다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : ''), memo: off.memo };
   }
-  s.tint = s.type === 'home' ? TYPE.home : CARD_COLORS[ui.colorIdx];
-  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + '~' + short(i.end) + ' ' + (i.icon ? i.icon + ' ' : '') + (i.memo || i.place), on, past, C }; });
+  s.ranges = ranges;
+  s.tint = s.type === 'home' ? TYPE.home : s.type === 'event' ? TYPE.event : CARD_COLORS[ui.colorIdx];
+  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : i.type === 'event' ? TYPE.event : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + '~' + short(i.end) + ' ' + (i.icon ? i.icon + ' ' : '') + (i.type === 'event' ? i.place : (i.memo || i.place)), on, past, C }; });
   s.key = key; s.weekend = weekend;
   return s;
 }
@@ -143,6 +195,7 @@ const lockIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" st
 const typeIcon = {
   school: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V10l7-5 7 5v11"/><path d="M10 21v-5h4v5"/></svg>',
   academy: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 19V5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2"/><path d="M6 21h13"/><path d="M8 7h7"/></svg>',
+  event: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>',
   home: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>'
 };
 
@@ -158,10 +211,11 @@ function kidNowHTML() {
   const d = new Date(); const s = nowStatus(d); const T = s.tint;
   let h = '<header class="top" style="padding-top:12px"><div class="date jua">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</div><div class="clock jua">' + clock(d) + '</div></header>';
   if (!hasAnySchedule()) return h + '<div class="welcome">아직 일정이 없어요.<br>부모 탭에서 일정을 넣거나, 설정에서 일정 파일을 가져와 주세요.</div>';
+  s.ranges.filter((r) => !(s.type === 'event' && r.title === s.place)).forEach((r) => { h += '<div class="ev-banner">' + esc(r.icon || '📅') + ' ' + esc(r.title) + ' <span>' + md(r.from) + ' ~ ' + md(r.to) + '</span></div>'; });
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
     '<div class="now-head"><span>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
     '<div class="now-main"><div class="now-icon">' + (s.icon ? esc(s.icon) : typeIcon[s.type]) + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
-  if (s.memo) h += '<div class="now-box">할 일: ' + esc(s.memo) + '</div>';
+  if (s.memo) h += '<div class="now-box">' + (s.type === 'event' ? '메모: ' : '할 일: ') + esc(s.memo) + '</div>';
   if (s.bring) h += '<div class="now-box">준비물: ' + esc(s.bring) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
   if (s.next) h += '<div class="next">' + esc(s.next) + '</div>';
@@ -229,9 +283,9 @@ function parentHTML() {
   if (!ui.unlocked) return gateHTML();
   const pDay = ui.pDay || 'mon'; const seg = ui.pSeg;
   let h = '<header class="p-top"><div class="muted" style="font-size:12px;font-weight:500">부모님만 쓰는 곳이에요</div><h1 class="jua">부모 탭</h1></header><div class="segs">';
-  [['schedule', '스케줄'], ['homework', '숙제'], ['settings', '설정 · 파일']].forEach(([k, l]) => { h += '<button class="seg ' + (seg === k ? 'on' : '') + '" data-act="pSeg" data-v="' + k + '">' + l + '</button>'; });
+  [['schedule', '스케줄'], ['homework', '숙제'], ['events', '추가 일정'], ['settings', '설정 · 파일']].forEach(([k, l]) => { h += '<button class="seg ' + (seg === k ? 'on' : '') + '" data-act="pSeg" data-v="' + k + '">' + l + '</button>'; });
   h += '</div>';
-  if (seg !== 'settings') {
+  if (seg === 'schedule' || seg === 'homework') {
     h += '<div class="pdays">';
     WEEK.forEach(([k, l]) => { h += '<button class="pday ' + (pDay === k ? 'on' : '') + '" data-act="pDay" data-v="' + k + '">' + l + '</button>'; });
     h += '</div>';
@@ -244,6 +298,17 @@ function parentHTML() {
         '<button class="mini" data-act="editS" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delS" data-v="' + r.id + '">삭제</button></div>';
     });
     h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
+  } else if (seg === 'events') {
+    const today = ymd(new Date());
+    const evs = data.events.slice().sort((a, b) => ((a.kind === 'range' ? a.from : a.date) + a.start).localeCompare((b.kind === 'range' ? b.from : b.date) + b.start));
+    if (!evs.length) h += '<p class="muted" style="margin:4px 0;font-size:13px">휴가, 병원, 체험학습처럼 평소와 다른 일정을 넣어 두면, 그날 아이 화면에 보여요.</p>';
+    evs.forEach((e) => {
+      const past = (e.kind === 'range' ? e.to : e.date) < today;
+      const when = e.kind === 'range' ? md(e.from) + ' ~ ' + md(e.to) : md(e.date) + ' ' + short(e.start) + '~' + short(e.end);
+      h += '<div class="item"' + (past ? ' style="opacity:.5"' : '') + '><div class="body"><div class="name">' + esc(e.icon || '📅') + ' ' + esc(e.title) + ' <span class="tag" style="background:' + TYPE.event.bg + ';color:' + TYPE.event.fg + '">' + (e.kind === 'range' ? '기간' : '시간') + '</span></div><div class="desc">' + esc([when, e.kind === 'range' && e.skip ? '평소 일정 쉬어요' : '', e.memo].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button><button class="mini del" data-act="delE" data-v="' + e.id + '">삭제</button></div>';
+    });
+    h += '<div class="row2"><button class="btn dashed" data-act="addE" data-v="time">+ 날짜·시간 일정</button><button class="btn dashed" data-act="addE" data-v="range">+ 기간 일정</button></div><p class="muted" style="margin:4px 0 0;font-size:12px">날짜·시간 일정은 병원처럼 그날 정해진 시간에, 기간 일정은 휴가처럼 며칠 동안 보여요. 기간 일정에서 "평소 일정 쉬기"를 켜면 그동안 학교·학원 일정이 나오지 않아요.</p>';
   } else if (seg === 'homework') {
     (data.homework.week[pDay] || []).forEach((r) => {
       const L = LV[r.level] || LV[2];
@@ -253,6 +318,14 @@ function parentHTML() {
     h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 화면의 주말 칸에 다시 나와요.</p>';
   } else {
     const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
+    const fc = famCode();
+    h += '<div class="box"><h3>가족 연동</h3>' + (fc
+      ? '<p>이 폰은 가족 코드로 연결돼 있어요. 다른 가족 폰의 부모 탭 > 설정에서 이 코드를 넣으면, 숙제 완료와 일정이 같이 보여요.</p><div class="jua" style="font-size:22px;letter-spacing:1px;text-align:center;padding:8px;background:#F7F4EF;border-radius:12px;user-select:all">' + esc(showCode(fc)) + '</div>' +
+        '<p class="muted" style="font-size:12px;margin:6px 0">' + (sync.status === 'ok' ? '연결됨 · 마지막 확인 ' + clock(new Date(sync.last)) : sync.status === 'off' ? '지금은 인터넷에 연결되지 않았어요. 연결되면 다시 맞춰요.' : '확인 중…') + '</p>' +
+        '<div class="row2"><button class="btn" data-act="syncNow">지금 맞추기</button><button class="btn" data-act="syncOff">연동 끊기</button></div>'
+      : '<p>엄마·아빠 폰과 아이 폰을 같은 가족 코드로 연결하면, 아이가 숙제를 다 한 것을 부모 폰에서 바로 볼 수 있어요. 한 폰에서 "새 가족 코드 만들기"를 누르고, 다른 폰들에서 그 코드를 넣어 주세요.</p>' +
+        '<button class="btn primary" data-act="syncNew">새 가족 코드 만들기 (이 폰의 일정·숙제로 시작)</button>' +
+        '<div class="row2" style="margin-top:8px"><input id="famCodeIn" type="text" autocapitalize="characters" autocomplete="off" placeholder="가족 코드 넣기" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px;min-width:0;flex:1"><button class="btn" data-act="syncJoin">연결</button></div>') + '</div>';
     h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 도토리는 한 달 동안 모이고, 5개마다 큰 도토리 1개가 돼요. 다음 달 1일에 새로 모아요. 이번 달 도토리는 지금 ' + monthAcorns(new Date()) + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
       '<div class="row2"><button class="btn" data-act="export">파일로 저장</button><label class="btn" style="display:flex;align-items:center;justify-content:center">파일 가져오기<input id="importFile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>' +
@@ -271,7 +344,7 @@ function exportText() {
   const wk = (week, clean) => WEEK.map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < WEEK.length - 1 ? ',' : ''); }).join('\n');
   const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
-  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
+  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
 function importText(text) {
   let obj;
@@ -304,8 +377,14 @@ function overlaysHTML() {
   }
   if (ui.form) {
     const f = ui.form; const dn = DAYNAME[f.day];
-    h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + dn + '요일 ' + (f.kind === 's' ? '일정' : '숙제') + ' ' + (f.id ? '수정' : '추가') + '</h2>';
-    if (f.kind === 's') {
+    h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + (f.kind === 'e' ? (f.type === 'range' ? '기간 일정' : '날짜·시간 일정') : dn + '요일 ' + (f.kind === 's' ? '일정' : '숙제')) + ' ' + (f.id ? '수정' : '추가') + '</h2>';
+    if (f.kind === 'e') {
+      h += '<label class="f">이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="' + (f.type === 'range' ? '예: 가족 여행' : '예: 치과') + '"></label>';
+      if (f.type === 'range') h += '<div class="row2"><label class="f">시작 날짜<input id="f_from" type="date" value="' + esc(f.from) + '"></label><label class="f">끝 날짜<input id="f_to" type="date" value="' + esc(f.to) + '"></label></div>' +
+        '<label class="check"><input id="f_skip" type="checkbox"' + (f.skip ? ' checked' : '') + '>이 기간엔 평소 학교·학원 일정 쉬기</label>';
+      else h += '<label class="f">날짜<input id="f_date" type="date" value="' + esc(f.date) + '"></label><div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>';
+      h += '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="' + (f.type === 'range' ? '🌴' : '🏥') + '"></label><label class="f">메모<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 엄마랑 같이 가요"></label></div>';
+    } else if (f.kind === 's') {
       h += '<div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>' +
         '<label class="f">종류<select id="f_type">' + ['school', 'academy', 'home'].map((t) => '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + TYPE[t].label + '</option>').join('') + '</select></label>' +
         '<label class="f">장소 (집이면 비워도 돼요)<input id="f_place" type="text" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
@@ -382,10 +461,43 @@ const act = {
   addH: () => { ui.form = { kind: 'h', day: ui.pDay || 'mon', id: null, title: '', subject: '', level: 2, minutes: 20, makeup: false }; render(); },
   editH: (v) => { const d = ui.pDay || 'mon'; const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
   delH: (v) => { const d = ui.pDay || 'mon'; if (!confirm('이 숙제를 지울까요?')) return; data.homework.week[d] = data.homework.week[d].filter((x) => x.id !== v); save(); render(); },
+  addE: (v) => { const t = ymd(new Date()); ui.form = { kind: 'e', type: v === 'range' ? 'range' : 'time', id: null, title: '', icon: '', memo: '', date: t, start: '10:00', end: '11:00', from: t, to: t, skip: true }; render(); },
+  editE: (v) => { const r = data.events.find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'e', type: r.kind }, r); render(); } },
+  delE: (v) => { if (!confirm('이 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); },
+  syncNew: async () => {
+    const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
+    await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();
+  },
+  syncJoin: async () => {
+    const c = field('famCodeIn').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (c.length < 16) { toast('가족 코드 16자리를 넣어 주세요'); return; }
+    try {
+      const r = await fetch(famURL(c), { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+      const v = await r.json();
+      if (!v || !v.data) { toast('그 가족 코드를 찾을 수 없어요'); return; }
+      if (!confirm('이 폰의 일정·숙제를 가족 코드의 내용으로 바꿀까요?')) return;
+      localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, '0');
+      await pull(true); rollWeek(); toast('가족 코드로 연결했어요'); render();
+    } catch (e) { toast('인터넷 연결을 확인해 주세요'); }
+  },
+  syncNow: async () => { await pull(); if (sync.status === 'ok') push(); rollWeek(); render(); },
+  syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; render(); },
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;
-    if (f.kind === 's') {
+    if (f.kind === 'e') {
+      const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title') || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: field('f_icon'), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true };
+      if (f.type === 'range') {
+        row.from = field('f_from'); row.to = field('f_to') || row.from; row.skip = !!field('f_skip');
+        if (!row.from) { toast('시작 날짜를 골라 주세요'); return; }
+        if (row.to < row.from) { toast('끝 날짜가 시작 날짜보다 늦어야 해요'); return; }
+      } else {
+        row.date = field('f_date'); row.start = field('f_start') || '10:00'; row.end = field('f_end') || '11:00';
+        if (!row.date) { toast('날짜를 골라 주세요'); return; }
+        if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
+      }
+      data.events = f.id ? data.events.map((x) => (x.id === f.id ? row : x)) : data.events.concat([row]);
+    } else if (f.kind === 's') {
       const type = field('f_type') || 'academy';
       const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: field('f_bring') };
       if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
@@ -450,14 +562,14 @@ document.addEventListener('pointercancel', endDrag);
 document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-card]')) e.preventDefault(); });
 
 /* ---------- 시작 ---------- */
-rollWeek();
-render();
+if (famCode()) { render(); Promise.race([pull(), new Promise((r) => setTimeout(r, 4000))]).then(() => { rollWeek(); render(); }); } else { rollWeek(); render(); }
 // 처음 열 때 기본 일정 파일(앱에 들어 있을 때만)을 불러옵니다.
 if (!localStorage.getItem(STORE_KEY)) {
   fetch('default-data.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
     if (d && !localStorage.getItem(STORE_KEY)) { data = normalize(d); data.homework.weekOf = mondayOf(new Date()); save(); render(); }
   }).catch(() => {});
 }
+setInterval(() => { if (famCode() && !document.hidden) pullAndRender(); }, 15000);
 setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) rollWeek(); if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

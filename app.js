@@ -40,7 +40,7 @@ const mondayOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.get
 const emptyWeek = () => ({ mon: [], tue: [], wed: [], thu: [], fri: [] });
 
 function emptyData() {
-  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0 }, settings: { kidName: '' } };
+  return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, settings: { kidName: '' } };
 }
 function normalize(d) {
   const out = emptyData();
@@ -52,6 +52,7 @@ function normalize(d) {
   });
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
+  if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   return out;
 }
@@ -64,11 +65,21 @@ function save() { localStorage.setItem(STORE_KEY, JSON.stringify(data)); }
 let data = load();
 
 /* 매주 월요일이 되면 자동으로 새 주 시작: 지난주 도토리를 모은 도토리에 더하고 숙제를 다시 "할 일"로 */
+// 도장 날짜: 월~금은 그 요일, 주말은 그 주 토요일
+function stampDate(k) { const i = STAMP_DAYS.indexOf(k); const [y, m, dd] = data.homework.weekOf.split('-').map(Number); return ymd(new Date(y, m - 1, dd + i)); }
+// 이번 달 도토리 수 = 지난주들에 받은 것 + 이번 주에 받은 것 (날짜가 이번 달인 것만)
+function monthAcorns(date) {
+  const ym = ymd(date).slice(0, 7);
+  const st = stamps();
+  return data.acorns.log.filter((x) => x.slice(0, 7) === ym).length + STAMP_DAYS.filter((k) => st[k] && stampDate(k).slice(0, 7) === ym).length;
+}
 function rollWeek() {
   const thisMon = mondayOf(new Date());
   if (!data.homework.weekOf || data.homework.weekOf >= thisMon) return false;
-  const got = STAMP_DAYS.filter((k) => stampEarned(k)).length;
-  data.acorns.pastTotal += got;
+  const earned = STAMP_DAYS.filter((k) => stampEarned(k));
+  data.acorns.pastTotal += earned.length;
+  const keepFrom = ymd(new Date(new Date().getFullYear() - 1, new Date().getMonth(), 1));
+  data.acorns.log = data.acorns.log.concat(earned.map(stampDate)).filter((x) => x >= keepFrom);
   WEEK.forEach(([k]) => { data.homework.week[k] = (data.homework.week[k] || []).map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
   data.homework.weekOf = thisMon;
   save();
@@ -161,14 +172,18 @@ function kidNowHTML() {
 }
 
 function acornBoardHTML() {
-  const st = stamps(); const got = STAMP_DAYS.filter((k) => st[k]).length; const all = got === STAMP_DAYS.length;
-  const total = data.acorns.pastTotal + got;
+  const st = stamps(); const now = new Date();
+  const n = monthAcorns(now); const big = Math.floor(n / 5); const small = n % 5;
   let h = '<section class="box" style="margin:12px 16px 0;align-items:center;text-align:center">' +
-    '<div style="display:flex;align-items:center;gap:10px">' + squirrelSVG(84, all) + '<div style="text-align:left"><div class="jua" style="font-size:22px">' + (all ? '도토리를 모두 모았어요!' : '이번 주 도토리 ' + got + ' / 6') + '</div>' +
-    '<div class="muted" style="font-size:13px;margin-top:2px">' + (all ? '다람쥐가 정말 기뻐해요. 최고예요!' : '숙제를 다 하면 그날 도토리를 받아요') + '</div>' +
-    '<div style="font-size:12px;font-weight:700;color:#8A4B1F;margin-top:4px">지금까지 모은 도토리 ' + total + '개</div></div></div>' +
+    '<div style="display:flex;align-items:center;gap:10px">' + squirrelSVG(84, big > 0) + '<div style="text-align:left"><div class="jua" style="font-size:22px">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div>' +
+    '<div class="muted" style="font-size:13px;margin-top:2px">숙제를 다 하면 그날 도토리를 받아요. 5개가 모이면 큰 도토리가 돼요!</div></div></div>' +
+    '<div class="acorn-stash">';
+  for (let i = 0; i < big; i++) h += '<span class="big-acorn">' + acornSVG(56, true) + '</span>';
+  for (let i = 0; i < 5; i++) h += '<span class="small-acorn">' + acornSVG(30, i < small) + '</span>';
+  h += '</div><div class="acorn-count">큰 도토리 <b>' + big + '</b>개 · 도토리 <b>' + small + '</b>개 <span class="muted">(큰 도토리까지 ' + (5 - small) + '개 남았어요)</span></div>' +
+    '<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">이번 주</div>' +
     '<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%">';
-  STAMP_DAYS.forEach((k) => { h += '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">' + acornSVG(40, st[k]) + '<span style="font-size:11px;font-weight:700;color:' + (st[k] ? '#8A4B1F' : '#6B5E55') + '">' + DAYNAME[k] + '</span></div>'; });
+  STAMP_DAYS.forEach((k) => { h += '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">' + acornSVG(30, st[k]) + '<span style="font-size:11px;font-weight:700;color:' + (st[k] ? '#8A4B1F' : '#6B5E55') + '">' + DAYNAME[k] + '</span></div>'; });
   return h + '</div></section>';
 }
 
@@ -238,7 +253,7 @@ function parentHTML() {
     h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 화면의 주말 칸에 다시 나와요.</p>';
   } else {
     const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
-    h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 지난주 도토리를 모은 도토리에 더하고, 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 이번 주(' + esc(data.homework.weekOf) + ' 시작)에 모은 도토리는 지금 ' + got + '개예요.</p></div>';
+    h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 도토리는 한 달 동안 모이고, 5개마다 큰 도토리 1개가 돼요. 다음 달 1일에 새로 모아요. 이번 달 도토리는 지금 ' + monthAcorns(new Date()) + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
       '<div class="row2"><button class="btn" data-act="export">파일로 저장</button><label class="btn" style="display:flex;align-items:center;justify-content:center">파일 가져오기<input id="importFile" type="file" accept=".json,application/json,text/plain" style="display:none"></label></div>' +
       '<label class="f">또는 파일 내용을 붙여넣기<textarea id="pasteBox" placeholder="{ &quot;schedule&quot;: ..., &quot;homework&quot;: ... }"></textarea></label><button class="btn" data-act="paste">붙여넣은 내용 가져오기</button></div>';
@@ -256,7 +271,7 @@ function exportText() {
   const wk = (week, clean) => WEEK.map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < WEEK.length - 1 ? ',' : ''); }).join('\n');
   const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
-  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ' },\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
+  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
 function importText(text) {
   let obj;
@@ -306,11 +321,11 @@ function overlaysHTML() {
     h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div></div></div>';
   }
   if (ui.celebrate) {
-    const k = ui.celebrate; const all = STAMP_DAYS.every((d) => stamps()[d]);
+    const k = ui.celebrate; const n = monthAcorns(new Date()); const all = n > 0 && n % 5 === 0;
     h += '<div class="overlay" style="align-items:center" data-act="closeCele" data-self="1"><div class="sheet" style="border-radius:28px;margin:20px;align-items:center;text-align:center;gap:8px">' +
       squirrelSVG(120, true) + '<div style="display:flex;gap:4px">' + acornSVG(56, true) + '</div>' +
-      '<div class="jua" style="font-size:28px">' + (all ? '도토리를 모두 모았어요!' : DAYNAME[k] + (k === 'weekend' ? ' ' : '요일 ') + '도토리 받았어요!') + '</div>' +
-      '<p class="muted" style="margin:0;font-size:15px">' + (all ? '이번 주 숙제를 전부 해냈어요. 다람쥐가 정말 행복해요!' : '숙제를 다 했어요. 정말 잘했어요!') + '</p>' +
+      '<div class="jua" style="font-size:28px">' + (all ? '큰 도토리가 됐어요!' : DAYNAME[k] + (k === 'weekend' ? ' ' : '요일 ') + '도토리 받았어요!') + '</div>' +
+      '<p class="muted" style="margin:0;font-size:15px">' + (all ? '도토리 5개가 모여서 큰 도토리 ' + (n / 5) + '개가 됐어요. 다람쥐가 정말 행복해요!' : '숙제를 다 했어요. 이번 달 도토리 ' + n + '개예요!') + '</p>' +
       '<button class="btn primary" style="width:100%;margin-top:8px" data-act="closeCele">좋아요!</button></div></div>';
   }
   if (ui.toast) h += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';

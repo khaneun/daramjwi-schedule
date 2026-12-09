@@ -102,3 +102,8 @@ pre.code { margin: 0; padding: 12px; border-radius: 12px; background: #2A211B; c
 .gate { padding: calc(60px + env(safe-area-inset-top)) 24px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center; }
 .gate input { width: 200px; height: 56px; text-align: center; font-size: 28px; letter-spacing: 12px; border: 1.5px solid #D9D0C4; border-radius: 14px; background: #fff; }
 .welcome { margin: 16px; padding: 18px; border-radius: 20px; background: #fff; font-size: 15px; line-height: 1.6; }
+.acorn-stash { display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-end; gap: 4px; margin-top: 10px; }
+.big-acorn { filter: drop-shadow(0 2px 2px rgba(138, 75, 31, .25)); }
+.acorn-count { font-size: 14px; color: #5B3A1E; margin-top: 6px; }
+.acorn-count b { font-size: 18px; color: #8A4B1F; }
+.acorn-count .muted { font-size: 12px; }

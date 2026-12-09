@@ -111,20 +111,9 @@ function acornSVG(size, filled) {
 }
 function squirrelSVG(size, happy) {
   return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 120 120" role="img" aria-label="다람쥐">' +
-    '<path d="M76 100 C112 98 118 58 100 36 C88 20 68 28 74 46 C80 60 98 60 95 76 C93 88 84 94 76 100 Z" fill="#B5651D"/>' +
-    '<path d="M86 44 C92 50 100 56 99 68" stroke="#D08A45" stroke-width="3" fill="none" stroke-linecap="round"/>' +
-    '<ellipse cx="58" cy="82" rx="22" ry="26" fill="#C47A35"/>' +
-    '<ellipse cx="54" cy="86" rx="12" ry="17" fill="#F1D3A8"/>' +
-    '<path d="M52 31 L57 15 L64 32 Z" fill="#A85A1E"/>' +
-    '<circle cx="50" cy="47" r="19" fill="#C47A35"/>' +
-    '<ellipse cx="38" cy="55" rx="9" ry="7" fill="#F1D3A8"/>' +
-    (happy ? '<path d="M40 44 Q44 40 48 44" stroke="#2A211B" stroke-width="2.4" fill="none" stroke-linecap="round"/>' : '<circle cx="44" cy="44" r="3.2" fill="#2A211B"/><circle cx="45.2" cy="42.8" r="1" fill="#fff"/>') +
-    '<circle cx="31" cy="52" r="2.6" fill="#2A211B"/>' +
-    '<circle cx="47" cy="56" r="4" fill="#F4A98A" opacity=".7"/>' +
-    '<path d="M33 58 Q37 61 41 58" stroke="#2A211B" stroke-width="1.6" fill="none" stroke-linecap="round"/>' +
-    '<ellipse cx="48" cy="107" rx="9" ry="4" fill="#A85A1E"/><ellipse cx="68" cy="107" rx="9" ry="4" fill="#A85A1E"/>' +
-    '<g transform="translate(40 78) scale(.55)">' + '<path d="M-11 -2 C-11 12 -5 20 0 22 C5 20 11 12 11 -2 Z" fill="#C98A4B"/><path d="M-14 -1 C-14 -10 -7 -14 0 -14 C7 -14 14 -10 14 -1 C14 1 12 2 10 2 L-10 2 C-12 2 -14 1 -14 -1 Z" fill="#8A4B1F"/>' + '</g>' +
-    '<ellipse cx="40" cy="86" rx="7" ry="5" fill="#C47A35"/></svg>';
+    '<path d="M80 104 C108 106 122 78 114 52 C107 30 86 22 76 36 C68 48 80 56 90 60 C100 66 98 84 84 92 Z" fill="#C8742E"/><path d="M88 40 C98 46 106 56 106 70" stroke="#E59A52" stroke-width="5" fill="none" stroke-linecap="round" opacity=".8"/><ellipse cx="54" cy="90" rx="24" ry="20" fill="#D9853A"/><ellipse cx="54" cy="93" rx="14" ry="13" fill="#FBE3C2"/><path d="M27 30 C24 18 30 10 36 14 C40 17 40 24 38 30 Z" fill="#C8742E"/><path d="M30 27 C29 21 32 17 34 19 C36 21 36 25 35 28 Z" fill="#F4B6A0"/><path d="M81 30 C84 18 78 10 72 14 C68 17 68 24 70 30 Z" fill="#C8742E"/><path d="M78 27 C79 21 76 17 74 19 C72 21 72 25 73 28 Z" fill="#F4B6A0"/><ellipse cx="54" cy="50" rx="32" ry="28" fill="#D9853A"/><ellipse cx="54" cy="60" rx="19" ry="15" fill="#FBE3C2"/>' +
+    (happy ? '<path d="M35 50 Q41 42 47 50" stroke="#2A211B" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M61 50 Q67 42 73 50" stroke="#2A211B" stroke-width="3" fill="none" stroke-linecap="round"/>' : '<ellipse cx="41" cy="48" rx="6.2" ry="7.2" fill="#2A211B"/><ellipse cx="67" cy="48" rx="6.2" ry="7.2" fill="#2A211B"/><circle cx="43.3" cy="45.2" r="2.4" fill="#fff"/><circle cx="69.3" cy="45.2" r="2.4" fill="#fff"/><circle cx="39.5" cy="51" r="1.1" fill="#fff"/><circle cx="65.5" cy="51" r="1.1" fill="#fff"/>') +
+    '<ellipse cx="31" cy="59" rx="5.5" ry="3.6" fill="#F59A8B" opacity=".75"/><ellipse cx="77" cy="59" rx="5.5" ry="3.6" fill="#F59A8B" opacity=".75"/><ellipse cx="54" cy="56.5" rx="3.2" ry="2.3" fill="#5A3A24"/><path d="M49 61 Q51.5 64 54 61 Q56.5 64 59 61" stroke="#5A3A24" stroke-width="1.7" fill="none" stroke-linecap="round"/><g transform="translate(54 88)"><path d="M-8 -1 C-8 9 -4 14 0 15.5 C4 14 8 9 8 -1 Z" fill="#B9773C"/><path d="M-3 3 C-3 8 -1.5 11 0 12" stroke="#E2B47E" stroke-width="1.6" fill="none" stroke-linecap="round"/><path d="M-10 -0.5 C-10 -7 -5 -10 0 -10 C5 -10 10 -7 10 -0.5 C10 1 9 2 7 2 L-7 2 C-9 2 -10 1 -10 -0.5 Z" fill="#7A3F15"/><path d="M0 -10 C0 -13 1.5 -14.5 3 -15" stroke="#5A2E10" stroke-width="2" fill="none" stroke-linecap="round"/></g><ellipse cx="42" cy="90" rx="6" ry="4.6" fill="#D9853A"/><ellipse cx="66" cy="90" rx="6" ry="4.6" fill="#D9853A"/><ellipse cx="44" cy="109" rx="8" ry="3.8" fill="#B8651F"/><ellipse cx="64" cy="109" rx="8" ry="3.8" fill="#B8651F"/>' + '</svg>';
 }
 const kidIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21c0-4 3-6 7-6s7 2 7 6"/></svg>';
 const lockIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';

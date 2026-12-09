@@ -1,0 +1,4 @@
+node_modules/
+www/
+default-data.json
+.DS_Store

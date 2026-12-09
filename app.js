@@ -443,6 +443,12 @@ document.addEventListener('contextmenu', (e) => { if (e.target.closest('[data-ca
 
 /* ---------- 시작 ---------- */
 render();
+// 처음 열 때 기본 일정 파일(앱에 들어 있을 때만)을 불러옵니다.
+if (!localStorage.getItem(STORE_KEY)) {
+  fetch('default-data.json', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => {
+    if (d && !localStorage.getItem(STORE_KEY)) { data = normalize(d); save(); render(); }
+  }).catch(() => {});
+}
 setInterval(() => { if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -63,6 +63,10 @@ function weatherHTML() {
 }
 
 /* ---------- 작은 도구들 ---------- */
+const ampm = (t) => { const m = toMin(t); const h = Math.floor(m / 60); return (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + ':' + String(m % 60).padStart(2, '0'); };
+const TYPE_EMOJI = { school: '🏫', academy: '📚', home: '🏠', event: '📅' };
+const KIDMODE_KEY = 'daramjwi-kidmode';
+const kidMode = () => localStorage.getItem(KIDMODE_KEY) === '1';
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = (t) => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
 const short = (t) => { const m = toMin(t); const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
@@ -203,14 +207,14 @@ function nowStatus(date) {
   }
   s.ranges = ranges;
   s.tint = s.type === 'home' ? TYPE.home : s.type === 'event' ? TYPE.event : CARD_COLORS[ui.colorIdx];
-  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : i.type === 'event' ? TYPE.event : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + '~' + short(i.end) + ' ' + (i.icon ? i.icon + ' ' : '') + (i.type === 'event' ? i.place : (i.memo || i.place)), on, past, C }; });
+  s.items = items.map((i) => { const on = i === cur; const past = toMin(i.end) <= mins; const C = i.type === 'home' ? TYPE.home : i.type === 'event' ? TYPE.event : CARD_COLORS[ui.colorIdx]; return { text: short(i.start) + '~' + short(i.end) + ' ' + (i.icon || TYPE_EMOJI[i.type] || '') + ' ' + (i.type === 'event' ? i.place : (i.memo || i.place)), on, past, C }; });
   s.key = key; s.weekend = weekend;
   return s;
 }
 
 /* ---------- 그림 ---------- */
 function acornSVG(size, filled) {
-  const nut = filled ? '#C98A4B' : 'none'; const cap = filled ? '#8A4B1F' : 'none'; const line = filled ? '#6E3A16' : '#B8A999';
+  const nut = filled ? '#C98A4B' : 'none'; const cap = filled ? '#8A4B1F' : 'none'; const line = filled ? '#6E3A16' : '#9C8B7A';
   return '<svg width="' + size + '" height="' + size + '" viewBox="-16 -24 32 48" aria-hidden="true">' +
     '<path d="M-11 -2 C-11 12 -5 20 0 22 C5 20 11 12 11 -2 Z" fill="' + nut + '" stroke="' + (filled ? 'none' : line) + '" stroke-width="1.6" stroke-dasharray="' + (filled ? '' : '3 3') + '"/>' +
     (filled ? '<path d="M-4 4 C-4 11 -2 15 0 16" stroke="#E2B47E" stroke-width="2" fill="none" stroke-linecap="round"/>' : '') +
@@ -267,12 +271,12 @@ function hasAnySchedule() { return WEEK.some(([k]) => (data.schedule.week[k] || 
 
 function kidNowHTML() {
   const d = new Date(); const s = nowStatus(d); const T = s.tint;
-  let h = '<header class="top" style="padding-top:12px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><div class="date jua">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</div><div class="clock jua">' + clock(d) + '</div></div>' + weatherHTML() + '</header>';
+  let h = '<header class="top" style="padding-top:12px;display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div data-secret="1"><div class="date jua">' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 ' + WD[d.getDay()] + '요일</div><div class="clock jua">' + clock(d) + '</div></div>' + weatherHTML() + '</header>';
   if (!hasAnySchedule()) return h + '<div class="welcome">아직 일정이 없어요.<br>부모 탭에서 일정을 넣거나, 설정에서 일정 파일을 가져와 주세요.</div>';
   s.ranges.filter((r) => !(s.type === 'event' && r.title === s.place)).forEach((r) => { h += '<div class="ev-banner">' + esc(r.icon || '📅') + ' ' + esc(r.title) + ' <span>' + md(r.from) + ' ~ ' + md(r.to) + '</span></div>'; });
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
     '<div class="now-head"><span>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
-    '<div class="now-main"><div class="now-icon">' + (s.icon ? esc(s.icon) : typeIcon[s.type]) + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
+    '<div class="now-main"><div class="now-icon">' + esc(s.icon || TYPE_EMOJI[s.type] || '📍') + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
   if (s.memo) h += '<div class="now-box">' + (s.type === 'event' ? '메모: ' : '할 일: ') + esc(s.memo) + '</div>';
   if (s.bring) h += '<div class="now-box">준비물: ' + esc(s.bring) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
@@ -286,24 +290,19 @@ function kidNowHTML() {
 function acornBoardHTML() {
   const st = stamps(); const now = new Date();
   const n = monthAcorns(now); const big = Math.floor(n / 5); const small = n % 5;
-  let h = '<section class="box" style="margin:12px 16px 0;align-items:center;text-align:center">' +
-    '<div style="display:flex;align-items:center;gap:10px;margin-top:22px">' + squirrelSVG(84, squirrelMood(now), true) + '<div style="text-align:left"><div class="jua" style="font-size:22px">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div>' +
-    '<div class="muted" style="font-size:13px;margin-top:2px">숙제를 다 하면 그날 도토리를 받아요. 5개가 모이면 큰 도토리가 돼요!</div></div></div>' +
-    '<div class="acorn-stash">';
-  for (let i = 0; i < big; i++) h += '<span class="big-acorn">' + acornSVG(56, true) + '</span>';
-  for (let i = 0; i < 5; i++) h += '<span class="small-acorn">' + acornSVG(30, i < small) + '</span>';
-  h += '</div><div class="acorn-count">큰 도토리 <b>' + big + '</b>개 · 도토리 <b>' + small + '</b>개 <span class="muted">(큰 도토리까지 ' + (5 - small) + '개 남았어요)</span></div>' +
-    '<div class="muted" style="font-size:12px;font-weight:700;margin-top:6px">이번 주</div>' +
-    '<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;width:100%">';
-  STAMP_DAYS.forEach((k) => { h += '<div style="display:flex;flex-direction:column;align-items:center;gap:2px">' + acornSVG(30, st[k]) + '<span style="font-size:11px;font-weight:700;color:' + (st[k] ? '#8A4B1F' : '#6B5E55') + '">' + DAYNAME[k] + '</span></div>'; });
-  return h + '</div></section>';
+  let h = '<section class="acorn-row"><div class="acorn-sq">' + squirrelSVG(64, squirrelMood(now), true) + '</div><div class="acorn-info">' +
+    '<div class="acorn-title jua">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div><div class="acorn-line">';
+  for (let i = 0; i < big; i++) h += '<span class="big-acorn">' + acornSVG(34, true) + '</span>';
+  for (let i = 0; i < 5; i++) h += '<span class="small-acorn">' + acornSVG(22, i < small) + '</span>';
+  h += '</div><div class="acorn-note">큰 도토리까지 ' + (5 - small) + '개 · 이번 주 ' + STAMP_DAYS.filter((k) => st[k]).length + '개</div></div></section>';
+  return h;
 }
 
 function kidHwHTML() {
   const d = new Date(); const todayKey = KEYS[d.getDay()]; const isWeekendNow = d.getDay() === 0 || d.getDay() === 6;
   const hwDay = ui.hwDay || (isWeekendNow ? 'weekend' : todayKey);
   const list = hwList(hwDay); const st = stamps();
-  let h = acornBoardHTML();
+  let h = '';
   const left = list.filter((x) => x.status !== 'done');
   const summary = list.length === 0 ? (hwDay === 'weekend' ? '보충할 숙제가 없어요!' : '숙제가 없어요') : left.length ? '남은 숙제 ' + left.length + '개 · 약 ' + left.reduce((a, x) => a + (Number(x.minutes) || 0), 0) + '분' : '다 했어요! 도토리 받았어요';
   h += '<section class="hw"><div class="hw-head"><h2 class="jua">숙제 보드</h2><span class="muted" style="font-size:12px;font-weight:500">' + summary + '</span></div><div class="days">';
@@ -312,22 +311,22 @@ function kidHwHTML() {
     const n = hwList(k).filter((x) => x.status !== 'done').length;
     h += '<button class="day ' + (on ? 'on' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span>' + (st[k] ? '도토리!' : today ? '오늘' : n + '개 남음') + '</span></button>';
   });
-  h += '</div><div class="board">';
+  h += '</div><div class="board" style="grid-template-columns:' + (list.some((x) => x.status === 'hold') ? 'repeat(3,minmax(0,1fr))' : 'minmax(0,1fr) minmax(0,1fr) 56px') + '">';
   COLS.forEach(([k, label, bg, fg]) => {
-    const cards = list.filter((x) => x.status === k);
-    h += '<div class="col" data-col="' + k + '" style="background:' + bg + '"><div class="col-head" style="color:' + fg + '"><span>' + label + '</span><span>' + cards.length + '</span></div>';
+    const cards = list.filter((x) => x.status === k); const slim = k === 'hold' && !cards.length;
+    h += '<div class="col' + (slim ? ' slim' : '') + '" data-col="' + k + '" style="background:' + bg + '"><div class="col-head" style="color:' + fg + '"><span>' + label + '</span><span>' + (slim ? '' : cards.length) + '</span></div>';
     cards.forEach((x) => {
       const L = LV[x.level] || LV[2]; const hgt = Math.round(52 + Math.min(x.minutes, 60) * 0.9);
       h += '<button class="card ' + (k === 'done' ? 'done' : '') + '" data-card="' + x.day + '|' + x.id + '|' + (hwDay === 'weekend' ? 'w' : '') + '" style="min-height:' + hgt + 'px">' +
         '<span class="sub">' + (hwDay === 'weekend' ? DAYNAME[x.day] + '요일 · ' : '') + esc(x.subject) + '</span><span class="title">' + esc(x.title) + '</span>' +
         '<span class="meta"><span class="lv" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + x.minutes + '분</span></span></button>';
     });
-    if (!cards.length) h += '<div class="empty muted">비어 있어요</div>';
+    if (!cards.length && !slim) h += '<div class="empty muted">비어 있어요</div>';
     h += '</div>';
   });
   h += '</div>';
   if (hwDay === 'weekend') h += '<p class="hint" style="color:#4B3F8C;font-weight:700">주중에 못 한 숙제만 모았어요. 토요일이든 일요일이든 다 하면 도토리!</p>';
-  return h + '<p class="hint muted">카드를 누르거나 꾹 눌러서 끌어 옮겨요</p></section>';
+  return h + '<p class="hint muted">카드를 누르거나 꾹 눌러서 끌어 옮겨요</p></section>' + acornBoardHTML();
 }
 
 /* ---------- 부모 탭 ---------- */
@@ -335,12 +334,12 @@ function gateHTML() {
   return '<div class="gate">' + lockIcon.replace('width="20" height="20"', 'width="40" height="40"') +
     '<h1 class="jua" style="margin:0;font-size:30px">부모 탭</h1><p class="muted" style="margin:0">부모님 비밀번호 4자리를 넣어 주세요</p>' +
     '<input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="비밀번호">' +
-    '<button class="btn primary" style="width:200px" data-act="unlock">열기</button></div>';
+    '<button class="btn primary" style="width:200px" data-act="unlock">열기</button>' + (kidMode() ? '<button class="btn ghostbtn" style="width:200px" data-act="toKid">아이 화면으로</button>' : '') + '</div>';
 }
 function parentHTML() {
   if (!ui.unlocked) return gateHTML();
   const pDay = ui.pDay || 'mon'; const seg = ui.pSeg;
-  let h = '<header class="p-top"><div class="muted" style="font-size:12px;font-weight:500">부모님만 쓰는 곳이에요</div><h1 class="jua">부모 탭</h1></header><div class="segs">';
+  let h = '<header class="p-top" style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><div class="muted" style="font-size:12px;font-weight:500">부모님만 쓰는 곳이에요</div><h1 class="jua">부모 탭</h1></div>' + (kidMode() ? '<button class="btn" style="height:40px;padding:0 14px;font-size:14px" data-act="toKid">아이 화면으로</button>' : '') + '</header><div class="segs">';
   [['schedule', '스케줄'], ['homework', '숙제'], ['events', '추가 일정'], ['settings', '설정 · 파일']].forEach(([k, l]) => { h += '<button class="seg ' + (seg === k ? 'on' : '') + '" data-act="pSeg" data-v="' + k + '">' + l + '</button>'; });
   h += '</div>';
   if (seg === 'schedule' || seg === 'homework') {
@@ -352,8 +351,8 @@ function parentHTML() {
   if (seg === 'schedule') {
     sortedItems(pDay).forEach((r) => {
       const T = TYPE[r.type];
-      h += '<div class="item"><div class="t"><span>' + esc(r.start) + '</span><span class="muted" style="font-weight:500">' + esc(r.end) + '</span></div><div class="body"><div class="name">' + (r.icon ? esc(r.icon) + ' ' : '') + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, r.bring ? '준비물: ' + r.bring : ''].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="mini" data-act="editS" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delS" data-v="' + r.id + '">삭제</button></div>';
+      h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, r.bring ? '준비물: ' + r.bring : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+        '<button class="mini" data-act="editS" data-v="' + r.id + '">수정</button></div>';
     });
     h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
   } else if (seg === 'events') {
@@ -362,16 +361,16 @@ function parentHTML() {
     if (!evs.length) h += '<p class="muted" style="margin:4px 0;font-size:13px">휴가, 병원, 체험학습처럼 평소와 다른 일정을 넣어 두면, 그날 아이 화면에 보여요.</p>';
     evs.forEach((e) => {
       const past = (e.kind === 'range' ? e.to : e.date) < today;
-      const when = e.kind === 'range' ? md(e.from) + ' ~ ' + md(e.to) : md(e.date) + ' ' + short(e.start) + '~' + short(e.end);
+      const when = e.kind === 'range' ? md(e.from) + ' ~ ' + md(e.to) : md(e.date) + ' ' + ampm(e.start) + ' ~ ' + ampm(e.end);
       h += '<div class="item"' + (past ? ' style="opacity:.5"' : '') + '><div class="body"><div class="name">' + esc(e.icon || '📅') + ' ' + esc(e.title) + ' <span class="tag" style="background:' + TYPE.event.bg + ';color:' + TYPE.event.fg + '">' + (e.kind === 'range' ? '기간' : '시간') + '</span></div><div class="desc">' + esc([when, e.kind === 'range' && e.skip ? '평소 일정 쉬어요' : '', e.memo].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button><button class="mini del" data-act="delE" data-v="' + e.id + '">삭제</button></div>';
+        '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button></div>';
     });
     h += '<div class="row2"><button class="btn dashed" data-act="addE" data-v="time">+ 날짜·시간 일정</button><button class="btn dashed" data-act="addE" data-v="range">+ 기간 일정</button></div><p class="muted" style="margin:4px 0 0;font-size:12px">날짜·시간 일정은 병원처럼 그날 정해진 시간에, 기간 일정은 휴가처럼 며칠 동안 보여요. 기간 일정에서 "평소 일정 쉬기"를 켜면 그동안 학교·학원 일정이 나오지 않아요.</p>';
   } else if (seg === 'homework') {
     (data.homework.week[pDay] || []).forEach((r) => {
       const L = LV[r.level] || LV[2];
       h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + (r.makeup ? ' · 안 하면 주말' : '') + '</span></div></div>' +
-        '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delH" data-v="' + r.id + '">삭제</button></div>';
+        '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button></div>';
     });
     h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:12px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 화면의 주말 칸에 다시 나와요.</p>';
   } else {
@@ -384,6 +383,8 @@ function parentHTML() {
       : '<p>엄마·아빠 폰과 아이 폰을 같은 가족 코드로 연결하면, 아이가 숙제를 다 한 것을 부모 폰에서 바로 볼 수 있어요. 한 폰에서 "새 가족 코드 만들기"를 누르고, 다른 폰들에서 그 코드를 넣어 주세요.</p>' +
         '<button class="btn primary" data-act="syncNew">새 가족 코드 만들기 (이 폰의 일정·숙제로 시작)</button>' +
         '<div class="row2" style="margin-top:8px"><input id="famCodeIn" type="text" autocapitalize="characters" autocomplete="off" placeholder="가족 코드 넣기" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px;min-width:0;flex:1"><button class="btn" data-act="syncJoin">연결</button></div>') + '</div>';
+    h += '<div class="box"><h3>아이 폰 모드</h3><p>아이 폰에서 켜 두면 아래 "아이 · 부모" 버튼이 사라져요. 부모 탭은 아이 화면 위쪽 날짜를 2초 동안 꾹 누르면 열려요.</p>' +
+      '<label class="check"><input id="kidModeChk" type="checkbox"' + (kidMode() ? ' checked' : '') + '>이 폰은 아이 폰이에요</label></div>';
     h += '<div class="box"><h3>날씨 지역</h3><p>아이 화면 위쪽 날씨를 어느 지역으로 보여줄지 골라요.</p><select id="placeSel" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 10px;background:#fff;font-size:16px">' + Object.keys(PLACES).map((k) => '<option' + (data.settings.place === k ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></div>';
     h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 도토리는 한 달 동안 모이고, 5개마다 큰 도토리 1개가 돼요. 다음 달 1일에 새로 모아요. 이번 달 도토리는 지금 ' + monthAcorns(new Date()) + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
@@ -456,7 +457,8 @@ function overlaysHTML() {
         '<label class="f">걸리는 시간(분)<input id="f_minutes" type="number" inputmode="numeric" min="5" step="5" value="' + esc(f.minutes) + '"></label></div>' +
         '<label class="check"><input id="f_makeup" type="checkbox"' + (f.makeup ? ' checked' : '') + '>안 하면 주말에 보충하기</label>';
     }
-    h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div></div></div>';
+    h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div>' +
+      (f.id ? '<button class="textdel" data-act="delForm">' + (f.kind === 'h' ? '이 숙제 지우기' : '이 일정 지우기') + '</button>' : '') + '</div></div>';
   }
   if (ui.celebrate) {
     const k = ui.celebrate; const n = monthAcorns(new Date()); const all = n > 0 && n % 5 === 0;
@@ -471,6 +473,7 @@ function overlaysHTML() {
 }
 
 function navHTML() {
+  if (kidMode()) return '';
   return '<nav class="tabs"><div><button class="tab ' + (ui.tab === 'kid' ? 'on' : '') + '" data-act="tab" data-v="kid">' + kidIcon + '아이</button>' +
     '<button class="tab ' + (ui.tab === 'parent' ? 'on' : '') + '" data-act="tab" data-v="parent">' + lockIcon + '부모</button></div></nav>';
 }
@@ -482,6 +485,8 @@ function render() {
   else main = parentHTML();
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
+  const km = document.getElementById('kidModeChk'); if (km) km.addEventListener('change', () => act.setKidMode(km.checked));
+  document.body.classList.toggle('kidmode', kidMode());
   const ps = document.getElementById('placeSel'); if (ps) ps.addEventListener('change', () => act.setPlace());
   if (imp) imp.addEventListener('change', () => { const f = imp.files && imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(f); });
   const pin = document.getElementById('pin');
@@ -517,13 +522,10 @@ const act = {
   pDay: (v) => { ui.pDay = v; render(); },
   addS: () => { ui.form = { kind: 's', day: ui.pDay || 'mon', id: null, start: '15:00', end: '16:00', type: 'academy', place: '', icon: '', memo: '', bring: '' }; render(); },
   editS: (v) => { const d = ui.pDay || 'mon'; const r = data.schedule.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 's', day: d }, r); render(); } },
-  delS: (v) => { const d = ui.pDay || 'mon'; if (!confirm('이 일정을 지울까요?')) return; data.schedule.week[d] = data.schedule.week[d].filter((x) => x.id !== v); save(); render(); },
   addH: () => { ui.form = { kind: 'h', day: ui.pDay || 'mon', id: null, title: '', subject: '', level: 2, minutes: 20, makeup: false }; render(); },
   editH: (v) => { const d = ui.pDay || 'mon'; const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
-  delH: (v) => { const d = ui.pDay || 'mon'; if (!confirm('이 숙제를 지울까요?')) return; data.homework.week[d] = data.homework.week[d].filter((x) => x.id !== v); save(); render(); },
   addE: (v) => { const t = ymd(new Date()); ui.form = { kind: 'e', type: v === 'range' ? 'range' : 'time', id: null, title: '', icon: '', memo: '', date: t, start: '10:00', end: '11:00', from: t, to: t, skip: true }; render(); },
   editE: (v) => { const r = data.events.find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'e', type: r.kind }, r); render(); } },
-  delE: (v) => { if (!confirm('이 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); },
   syncNew: async () => {
     const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
     await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();
@@ -544,6 +546,16 @@ const act = {
   syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; render(); },
   setPlace: () => { const v = field('placeSel'); if (!PLACES[v] || v === data.settings.place) return; data.settings.place = v; save(); loadWeather(true); toast(v + ' 날씨로 바꿨어요'); },
   poke: () => { if (ui.poke) return; ui.poke = POKES[Math.floor(Math.random() * POKES.length)]; render(); setTimeout(() => { ui.poke = null; render(); }, 1400); },
+  delForm: () => {
+    const f = ui.form; if (!f || !f.id) return;
+    if (!confirm(f.kind === 'h' ? '이 숙제를 지울까요?' : '이 일정을 지울까요?')) return;
+    if (f.kind === 'e') data.events = data.events.filter((x) => x.id !== f.id);
+    else if (f.kind === 's') data.schedule.week[f.day] = data.schedule.week[f.day].filter((x) => x.id !== f.id);
+    else data.homework.week[f.day] = data.homework.week[f.day].filter((x) => x.id !== f.id);
+    save(); ui.form = null; render();
+  },
+  setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
+  toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;
@@ -587,6 +599,14 @@ document.addEventListener('click', (e) => {
   if (el.dataset.self && e.target !== el) return; // 창 안쪽을 누른 건 무시
   const fn = act[el.dataset.act]; if (fn) fn(el.dataset.v);
 });
+
+/* ---------- 날짜 2초 꾹 누르기 → 부모 탭 (아이 폰 모드) ---------- */
+let secret = null;
+document.addEventListener('pointerdown', (e) => {
+  if (!e.target.closest('[data-secret]')) return;
+  clearTimeout(secret); secret = setTimeout(() => { secret = null; ui.tab = 'parent'; ui.sel = null; render(); if (navigator.vibrate) navigator.vibrate(20); }, 2000);
+});
+['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => document.addEventListener(t, () => { clearTimeout(secret); secret = null; }));
 
 /* ---------- 꾹 눌러서 카드 끌기 (아이폰 터치) ---------- */
 let press = null; let drag = null; let suppressClick = false;

@@ -109,3 +109,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 12px; background: #2A211B; c
 .acorn-count .muted { font-size: 12px; }
 .ev-banner { margin: 10px 16px 0; padding: 8px 12px; border-radius: 14px; background: #FCE4EE; color: #8A1F4C; font-weight: 700; font-size: 14px; }
 .ev-banner span { font-weight: 500; font-size: 12px; margin-left: 4px; }
+.squirrel { display: block; flex: none; }
+.squirrel.happy { animation: hop 1.2s ease-in-out infinite; }
+@keyframes hop { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .squirrel.happy { animation: none; } }

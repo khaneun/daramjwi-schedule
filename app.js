@@ -205,7 +205,7 @@ function kidHwHTML() {
 /* ---------- 부모 탭 ---------- */
 function gateHTML() {
   return '<div class="gate">' + lockIcon.replace('width="20" height="20"', 'width="40" height="40"') +
-    '<h1 class="jua" style="margin:0;font-size:30px">부모 탭</h1><p class="muted" style="margin:0">비밀번호 4자리를 넣어 주세요<br>(처음 비밀번호는 0000)</p>' +
+    '<h1 class="jua" style="margin:0;font-size:30px">부모 탭</h1><p class="muted" style="margin:0">부모님 비밀번호 4자리를 넣어 주세요</p>' +
     '<input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="비밀번호">' +
     '<button class="btn primary" style="width:200px" data-act="unlock">열기</button></div>';
 }
@@ -356,7 +356,7 @@ const act = {
   closeSel: () => { ui.sel = null; render(); },
   closeCele: () => { ui.celebrate = null; render(); },
   move: (v) => { const [day, id, w, k] = v.split('|'); move(day, id, k, w === 'w'); },
-  unlock: () => { const el = document.getElementById('pin'); const pin = localStorage.getItem(PIN_KEY) || '0000'; if (el && el.value === pin) { ui.unlocked = true; render(); } else if (el && el.value.length === 4) { el.value = ''; toast('비밀번호가 달라요'); } },
+  unlock: () => { const el = document.getElementById('pin'); const pin = localStorage.getItem(PIN_KEY) || '0903'; if (el && el.value === pin) { ui.unlocked = true; render(); } else if (el && el.value.length === 4) { el.value = ''; toast('비밀번호가 달라요'); } },
   lock: () => { ui.unlocked = false; ui.tab = 'kid'; render(); },
   pSeg: (v) => { ui.pSeg = v; render(); },
   pDay: (v) => { ui.pDay = v; render(); },

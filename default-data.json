@@ -1,0 +1,348 @@
+{
+ "schedule": {
+  "version": 1,
+  "week": {
+   "mon": [
+    {
+     "start": "08:40",
+     "end": "13:40",
+     "place": "학교",
+     "type": "school"
+    },
+    {
+     "start": "14:00",
+     "end": "14:20",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠"
+    },
+    {
+     "start": "14:30",
+     "end": "16:55",
+     "place": "MI어학원",
+     "type": "academy",
+     "icon": "🔤"
+    },
+    {
+     "start": "16:55",
+     "end": "18:00",
+     "place": "집",
+     "type": "home",
+     "icon": "🍱",
+     "memo": "저녁 식사"
+    },
+    {
+     "start": "18:00",
+     "end": "19:00",
+     "place": "클라이밍",
+     "type": "academy",
+     "icon": "🧗‍♀️"
+    }
+   ],
+   "tue": [
+    {
+     "start": "08:40",
+     "end": "13:40",
+     "place": "학교",
+     "type": "school"
+    },
+    {
+     "start": "14:00",
+     "end": "14:20",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠"
+    },
+    {
+     "start": "14:30",
+     "end": "15:30",
+     "place": "해법수학",
+     "type": "academy",
+     "icon": "📐"
+    },
+    {
+     "start": "15:30",
+     "end": "16:30",
+     "place": "피아노",
+     "type": "academy",
+     "icon": "🎹"
+    },
+    {
+     "start": "16:30",
+     "end": "17:00",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠",
+     "memo": "해법수학 숙제"
+    },
+    {
+     "start": "17:00",
+     "end": "17:40",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠",
+     "memo": "Mi Into Reading 읽기"
+    }
+   ],
+   "wed": [
+    {
+     "start": "08:40",
+     "end": "12:50",
+     "place": "학교",
+     "type": "school"
+    },
+    {
+     "start": "13:00",
+     "end": "14:00",
+     "place": "한우리",
+     "type": "academy",
+     "icon": "📖"
+    },
+    {
+     "start": "14:20",
+     "end": "15:50",
+     "place": "해법수학",
+     "type": "academy",
+     "icon": "📐"
+    },
+    {
+     "start": "15:50",
+     "end": "16:00",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠"
+    },
+    {
+     "start": "16:00",
+     "end": "18:00",
+     "place": "CMS 수학학원",
+     "type": "academy"
+    }
+   ],
+   "thu": [
+    {
+     "start": "08:40",
+     "end": "13:40",
+     "place": "학교",
+     "type": "school"
+    },
+    {
+     "start": "14:30",
+     "end": "16:00",
+     "place": "그림책 스튜디오",
+     "type": "academy",
+     "icon": "📚"
+    },
+    {
+     "start": "16:00",
+     "end": "16:30",
+     "place": "집",
+     "type": "home",
+     "icon": "🏠"
+    },
+    {
+     "start": "16:30",
+     "end": "18:00",
+     "place": "해법수학",
+     "type": "academy",
+     "icon": "📐"
+    }
+   ],
+   "fri": [
+    {
+     "start": "08:40",
+     "end": "13:40",
+     "place": "학교",
+     "type": "school"
+    },
+    {
+     "start": "14:30",
+     "end": "16:55",
+     "place": "MI어학원",
+     "type": "academy",
+     "icon": "🔤"
+    },
+    {
+     "start": "17:00",
+     "end": "18:00",
+     "place": "피아노",
+     "type": "academy",
+     "icon": "🎹"
+    }
+   ]
+  }
+ },
+ "homework": {
+  "version": 1,
+  "weekOf": "2026-12-07",
+  "week": {
+   "mon": [
+    {
+     "id": "hw-mon-1",
+     "title": "한글 책 읽고 독서 기록장 쓰기",
+     "subject": "독서",
+     "level": 1,
+     "minutes": 30,
+     "status": "todo"
+    },
+    {
+     "id": "hw-mon-2",
+     "title": "연산 2장 풀기",
+     "subject": "연산",
+     "level": 1,
+     "minutes": 15,
+     "status": "todo"
+    },
+    {
+     "id": "hw-mon-3",
+     "title": "CMS 오답 확인",
+     "subject": "CMS",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo"
+    }
+   ],
+   "tue": [
+    {
+     "id": "hw-tue-1",
+     "title": "MI Text Book workbook 숙제",
+     "subject": "MI어학원",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo"
+    },
+    {
+     "id": "hw-tue-2",
+     "title": "Mi Voca test Preview",
+     "subject": "MI어학원",
+     "level": 2,
+     "minutes": 20,
+     "status": "todo"
+    },
+    {
+     "id": "hw-tue-3",
+     "title": "연산 2장",
+     "subject": "연산",
+     "level": 1,
+     "minutes": 15,
+     "status": "todo"
+    },
+    {
+     "id": "hw-tue-4",
+     "title": "해법 숙제",
+     "subject": "해법수학",
+     "level": 2,
+     "minutes": 20,
+     "status": "todo",
+     "makeup": true
+    }
+   ],
+   "wed": [
+    {
+     "id": "hw-wed-1",
+     "title": "MI Novel 읽고 workbook 숙제",
+     "subject": "MI어학원",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo"
+    },
+    {
+     "id": "hw-wed-2",
+     "title": "한우리 숙제",
+     "subject": "한우리",
+     "level": 2,
+     "minutes": 20,
+     "status": "todo",
+     "makeup": true
+    },
+    {
+     "id": "hw-wed-3",
+     "title": "AR 2권",
+     "subject": "AR",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo"
+    },
+    {
+     "id": "hw-wed-4",
+     "title": "해법 숙제",
+     "subject": "해법수학",
+     "level": 2,
+     "minutes": 20,
+     "status": "todo",
+     "makeup": true
+    }
+   ],
+   "thu": [
+    {
+     "id": "hw-thu-1",
+     "title": "해법수학 숙제",
+     "subject": "해법수학",
+     "level": 2,
+     "minutes": 20,
+     "status": "todo",
+     "makeup": true
+    },
+    {
+     "id": "hw-thu-2",
+     "title": "Mi Voca Test 준비",
+     "subject": "MI어학원",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo"
+    },
+    {
+     "id": "hw-thu-3",
+     "title": "Mi Writing & Grammar workbook",
+     "subject": "MI어학원",
+     "level": 3,
+     "minutes": 20,
+     "status": "todo",
+     "makeup": true
+    }
+   ],
+   "fri": [
+    {
+     "id": "hw-fri-1",
+     "title": "Mi Writing & Grammar workbook",
+     "subject": "MI어학원",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo",
+     "makeup": true
+    },
+    {
+     "id": "hw-fri-2",
+     "title": "책 읽고 독서기록장",
+     "subject": "독서",
+     "level": 1,
+     "minutes": 30,
+     "status": "todo"
+    },
+    {
+     "id": "hw-fri-3",
+     "title": "연산 2장",
+     "subject": "연산",
+     "level": 1,
+     "minutes": 15,
+     "status": "todo"
+    },
+    {
+     "id": "hw-fri-4",
+     "title": "CMS 숙제",
+     "subject": "CMS",
+     "level": 3,
+     "minutes": 40,
+     "status": "todo",
+     "makeup": true
+    }
+   ]
+  }
+ },
+ "acorns": {
+  "pastTotal": 0
+ },
+ "settings": {
+  "kidName": ""
+ }
+}

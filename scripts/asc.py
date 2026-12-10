@@ -101,13 +101,12 @@ def age():
     a = call('GET', f'/v1/appInfos/{INFO["id"]}/ageRatingDeclaration')['data']
     attrs = {}
     for k, v in a['attributes'].items():
-        if k in ('kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl'):
+        if k in ('kidsAgeBand', 'ageRatingOverride', 'ageRatingOverrideV2', 'koreaAgeRatingOverride', 'developerAgeRatingInfoUrl', 'gracRatingClassificationNumber'):
             continue
-        if isinstance(v, bool) or k in ('gambling', 'unrestrictedWebAccess', 'lootBox', 'messagingAndChat', 'userGeneratedContent', 'advertising',
-                                        'parentalControls', 'ageAssurance', 'healthOrWellnessTopics', 'seventeenPlus', 'gamblingAndContests'):
-            attrs[k] = False
-        else:
-            attrs[k] = 'NONE'
+        LEVELS = ('alcoholTobaccoOrDrugUseOrReferences', 'contests', 'gamblingSimulated', 'gunsOrOtherWeapons', 'horrorOrFearThemes', 'matureOrSuggestiveThemes',
+                  'medicalOrTreatmentInformation', 'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity',
+                  'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic')
+        attrs[k] = 'NONE' if k in LEVELS else False
     print('   연령 등급 질문:', ', '.join(sorted(attrs)))
     call('PATCH', f'/v1/ageRatingDeclarations/{a["id"]}', {'data': {'type': 'ageRatingDeclarations', 'id': a['id'], 'attributes': attrs}})
 step('연령 등급(모두 없음 → 4+)', age)
@@ -135,11 +134,19 @@ def availability():
         return
     except Exception:
         pass
+    terr = []
+    url = '/v1/territories?limit=200'
+    while url:
+        r = call('GET', url)
+        terr += [t['id'] for t in r['data']]
+        nxt = r.get('links', {}).get('next')
+        url = nxt.replace(BASE, '') if nxt else None
+    print('   국가 수:', len(terr))
     call('POST', '/v2/appAvailabilities', {'data': {'type': 'appAvailabilities', 'attributes': {'availableInNewTerritories': False},
         'relationships': {'app': {'data': {'type': 'apps', 'id': APP_ID}},
-                          'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${kor}'}]}}},
-        'included': [{'type': 'territoryAvailabilities', 'id': '${kor}', 'attributes': {'available': True},
-                      'relationships': {'territory': {'data': {'type': 'territories', 'id': 'KOR'}}}}]})
+                          'territoryAvailabilities': {'data': [{'type': 'territoryAvailabilities', 'id': '${' + t + '}'} for t in terr]}}},
+        'included': [{'type': 'territoryAvailabilities', 'id': '${' + t + '}', 'attributes': {'available': t == 'KOR'},
+                      'relationships': {'territory': {'data': {'type': 'territories', 'id': t}}}} for t in terr]})
 step('판매 국가(대한민국)', availability)
 
 def screenshots():

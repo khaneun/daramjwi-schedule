@@ -3,7 +3,7 @@
 html, body { margin: 0; }
 body { background: #F7F4EF; color: #2A211B; font-family: 'Poor Story', -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 #bg { position: fixed; inset: 0; background: url(acorn-bg.svg) center top / 390px auto repeat; opacity: .45; z-index: 0; }
-#app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+#app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
 button { font-family: inherit; color: inherit; cursor: pointer; }
 input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .jua { font-family: 'Poor Story', sans-serif; font-weight: 700; }
@@ -55,12 +55,8 @@ input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .hint { margin: 10px 0 0; font-size: 14px; text-align: center; }
 
 /* 아래 탭 */
-nav.tabs { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 32px); max-width: 448px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; display: flex; padding: 5px; background: rgba(255,255,255,.96); border: 1px solid #E4DDD3; border-radius: 20px; box-shadow: 0 6px 20px rgba(60,40,20,.16); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-nav.tabs.folded { width: auto; padding: 3px; border-radius: 999px; }
-.nav-fold { flex: none; width: 40px; height: 38px; border: none; background: none; color: #8A7A6C; display: flex; align-items: center; justify-content: center; border-radius: 14px; }
-nav.tabs.folded .nav-fold { width: 52px; height: 30px; }
-body.navfolded #app { padding-bottom: calc(50px + env(safe-area-inset-bottom)) !important; }
-nav.tabs > div { display: flex; gap: 6px; width: 100%; }
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; padding: 5px 16px calc(4px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #E4DDD3; }
+nav.tabs > div { display: flex; gap: 8px; width: 100%; max-width: 448px; margin: 0 auto; }
 .tab { flex: 1; height: 38px; border: none; border-radius: 14px; background: #fff; color: #5A4A3E; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .tab.on { background: #8A4B1F; color: #fff; }
 
@@ -201,3 +197,12 @@ body.kidmode #app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
   .now-icon { width: 56px; height: 56px; font-size: 30px; }
   .route { margin-top: 6px; padding-top: 8px; }
 }
+
+/* 12월 도토리: 숙제 탭 아래에 떠서 고정, 접었다 펴기 */
+.acorn-row.floating { position: fixed; left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 456px; margin: 0; bottom: calc(56px + env(safe-area-inset-bottom)); z-index: 15; box-shadow: 0 6px 22px rgba(60,40,20,.18); padding-right: 40px; }
+body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.acorn-fold { position: absolute; top: 6px; right: 6px; width: 34px; height: 34px; border: none; background: #F3EDE4; color: #6B5E55; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
+.acorn-pill { position: fixed; right: 14px; bottom: calc(60px + env(safe-area-inset-bottom)); z-index: 15; display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 12px 0 8px; border: 1px solid #E4DDD3; background: #fff; border-radius: 999px; box-shadow: 0 6px 18px rgba(60,40,20,.18); font-family: inherit; font-size: 16px; font-weight: 700; color: #5B3A1E; }
+.acorn-pill .num { color: #C2410C; font-size: 19px; }
+.acorn-spacer { height: 150px; }
+.acorn-spacer.small { height: 60px; }

@@ -663,7 +663,7 @@ const act = {
   setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
   toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },
   acornFold: (v) => { if (v === '1') localStorage.setItem(ACORNFOLD_KEY, '1'); else localStorage.removeItem(ACORNFOLD_KEY); render(); },
-  stopTip: (v) => { ui.tip = Number(v); render(); clearTimeout(tipTimer); tipTimer = setTimeout(() => { ui.tip = null; render(); }, 6000); },
+  stopTip: (v) => { ui.tip = Number(v); render(); },
   memoS: (v) => { ui.memo = { day: ui.pDay || 'mon', id: v, scope: 'week' }; render(); },
   memoScope: (v) => { ui.memo.scope = v; render(); },
   memoAdd: () => {
@@ -712,6 +712,10 @@ const act = {
 
 document.addEventListener('click', (e) => {
   if (suppressClick) { suppressClick = false; e.preventDefault(); return; }
+  if (ui.tip != null) { // 말풍선이 떠 있으면: 다른 곳을 한 번 누르면 닫기
+    const st = e.target.closest('[data-act="stopTip"]');
+    if (!st || Number(st.dataset.v) === ui.tip) { clearTimeout(tipTimer); ui.tip = null; render(); e.preventDefault(); return; }
+  }
   const card = e.target.closest('[data-card]');
   if (card) { ui.sel = card.dataset.card.split('|'); render(); return; }
   const el = e.target.closest('[data-act]');

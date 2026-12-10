@@ -552,8 +552,8 @@ function overlaysHTML() {
 
 function navHTML() {
   if (kidMode()) return '';
-  return '<nav class="tabs"><div><button class="tab ' + (ui.tab === 'kid' ? 'on' : '') + '" data-act="tab" data-v="kid">' + kidIcon + '아이</button>' +
-    '<button class="tab ' + (ui.tab === 'parent' ? 'on' : '') + '" data-act="tab" data-v="parent">' + lockIcon + '부모</button></div></nav>';
+  return '<nav class="tabs"><div><button class="tab ' + (ui.tab === 'kid' ? 'on' : '') + '" data-act="tab" data-v="kid" aria-label="아이">' + kidIcon + '</button>' +
+    '<button class="tab ' + (ui.tab === 'parent' ? 'on' : '') + '" data-act="tab" data-v="parent" aria-label="부모">' + lockIcon + '</button></div></nav>';
 }
 
 function render() {

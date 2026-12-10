@@ -3,7 +3,7 @@
 html, body { margin: 0; }
 body { background: #F7F4EF; color: #2A211B; font-family: 'Poor Story', -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
 #bg { position: fixed; inset: 0; background: url(acorn-bg.svg) center top / 390px auto repeat; opacity: .45; z-index: 0; }
-#app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(86px + env(safe-area-inset-bottom)); }
+#app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
 button { font-family: inherit; color: inherit; cursor: pointer; }
 input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .jua { font-family: 'Poor Story', sans-serif; font-weight: 700; }
@@ -55,9 +55,9 @@ input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .hint { margin: 10px 0 0; font-size: 14px; text-align: center; }
 
 /* 아래 탭 */
-nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; padding: 8px 16px calc(12px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #E4DDD3; }
+nav.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; gap: 8px; padding: 5px 16px calc(4px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #E4DDD3; }
 nav.tabs > div { display: flex; gap: 8px; width: 100%; max-width: 448px; margin: 0 auto; }
-.tab { flex: 1; height: 54px; border: none; border-radius: 14px; background: #fff; color: #5A4A3E; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.tab { flex: 1; height: 38px; border: none; border-radius: 14px; background: #fff; color: #5A4A3E; font-size: 15px; font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
 .tab.on { background: #8A4B1F; color: #fff; }
 
 /* 겹쳐 뜨는 창 */
@@ -80,7 +80,7 @@ label.check input { width: 22px; height: 22px; }
 
 .alarm { position: fixed; z-index: 45; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: calc(100% - 24px); max-width: 456px; background: rgba(255,255,255,.97); border-radius: 18px; padding: 12px 6px 12px 14px; box-shadow: 0 6px 20px rgba(42,33,27,.22); display: flex; align-items: center; gap: 12px; }
 .alarm .bell { width: 40px; height: 40px; flex: none; border-radius: 12px; background: #8A4B1F; color: #fff; display: flex; align-items: center; justify-content: center; }
-.toast { position: fixed; z-index: 60; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2A211B; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 16px; max-width: 90%; }
+.toast { position: fixed; z-index: 60; left: 50%; bottom: calc(62px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: #2A211B; color: #fff; padding: 10px 16px; border-radius: 12px; font-size: 16px; max-width: 90%; }
 
 /* 부모 탭 */
 .p-top { padding: calc(16px + env(safe-area-inset-top)) 20px 10px; }
@@ -182,3 +182,15 @@ body.kidmode #app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 
 /* 이동 중 문구는 눈에 띄게 */
 .now-head .moving { background: #C2410C; color: #fff; font-weight: 800; font-size: 18px; padding: 4px 12px; border-radius: 999px; -webkit-text-stroke: .4px #fff; }
+
+.tab svg { width: 24px; height: 24px; }
+
+/* 작은 아이폰(미니 등)에서는 위쪽을 조금 더 촘촘하게 */
+@media (max-height: 820px) {
+  .top { padding-top: 8px !important; padding-bottom: 4px; }
+  .clock { font-size: 44px; }
+  .now { min-height: 196px; padding: 14px 18px; }
+  .now-main { margin-top: 8px; }
+  .now-icon { width: 56px; height: 56px; font-size: 30px; }
+  .route { margin-top: 6px; padding-top: 8px; }
+}

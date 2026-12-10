@@ -1,6 +1,10 @@
-name: iOS 앱 빌드 (TestFlight)
+name: 엄빠건강케어 iOS 빌드 (TestFlight)
 
+# 다람쥐스케줄 저장소의 umppa-care 브랜치에 올리면 자동으로 빌드해서 TestFlight에 올려요.
+# (다람쥐스케줄과 같은 Apple 시크릿을 써요)
 on:
+  push:
+    branches: [umppa-care]
   workflow_dispatch:
     inputs:
       upload:
@@ -45,7 +49,7 @@ jobs:
           echo "workspace=$WS scheme=$SCHEME build=${{ github.run_number }}"
 
       - name: 확인용 빌드 (서명 없이, 시뮬레이터)
-        if: ${{ !inputs.upload }}
+        if: ${{ github.event_name == 'workflow_dispatch' && !inputs.upload }}
         run: |
           set -o pipefail
           xcodebuild -workspace "$WS" -scheme "$SCHEME" -configuration Debug \
@@ -53,7 +57,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build | tail -60
 
       - name: 앱 만들기 (Archive, 서명은 올릴 때 Apple 클라우드에서)
-        if: ${{ inputs.upload }}
+        if: ${{ github.event_name == 'push' || inputs.upload }}
         run: |
           set -o pipefail
           for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_BASE64 TEAM_ID; do
@@ -69,7 +73,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tail -80
 
       - name: App Store Connect에 올리기
-        if: ${{ inputs.upload }}
+        if: ${{ github.event_name == 'push' || inputs.upload }}
         run: |
           set -o pipefail
           cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST

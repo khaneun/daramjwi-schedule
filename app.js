@@ -201,7 +201,7 @@ function nowStatus(date) {
     const st = toMin(cur.start); const en = toMin(cur.end); const home = cur.type === 'home';
     s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: short(cur.start) + ' ~ ' + short(cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + dur(en - mins), next: after(cur) };
   } else if (nxt && gap < HOME_GAP) {
-    s = { type: nxt.type, icon: nxt.icon, label: '이동해요! 다음 장소로', place: nxt.place, time: short(nxt.start) + ' 시작 · ' + dur(toMin(nxt.start) - mins) + ' 남았어요', bring: nxt.bring };
+    s = { type: nxt.type, icon: nxt.icon, label: '🎒 이동해요! 다음 장소로', moving: true, place: nxt.place, time: short(nxt.start) + ' 시작 · ' + dur(toMin(nxt.start) - mins) + ' 남았어요', bring: nxt.bring };
   } else {
     s = { type: 'home', icon: '🏠', label: weekend ? '오늘은 쉬는 날' : '지금은 집으로', place: '집', time: nxtOut ? '다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : (weekend ? '주말 숙제를 확인해요' : '오늘 일정 끝! 수고했어요') };
     if (off) s = { type: 'event', icon: off.icon || '🌴', label: '오늘은 특별한 날', place: off.title, time: md(off.from) + ' ~ ' + md(off.to) + (nxtOut ? ' · 다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : ''), memo: off.memo };
@@ -296,7 +296,7 @@ function routeHTML(date) {
   const mins = date.getHours() * 60 + date.getMinutes();
   // 한 줄에 4곳씩, 줄이 바뀌면 반대 방향으로 (ㄹ자 길)
   const PER = 4; const rows = Math.ceil(stops.length / PER);
-  const W = 340; const GAP = 84; const X0 = 44; const ROWH = 120; const TOP = 62; const H = TOP + (rows - 1) * ROWH + 44;
+  const W = 340; const GAP = 84; const X0 = 44; const ROWH = 120; const TOP = 62; const H = TOP + (Math.max(rows, 2) - 1) * ROWH + 44; // 높이를 늘 같게
   const P = stops.map((st, i) => { const r = Math.floor(i / PER); const c = i % PER; return [X0 + (r % 2 ? PER - 1 - c : c) * GAP, TOP + r * ROWH]; });
   const seg = (i) => {
     const [x1, y1] = P[i]; const [x2, y2] = P[i + 1];
@@ -354,10 +354,10 @@ function kidNowHTML() {
   if (!hasAnySchedule()) return h + '<div class="welcome">아직 일정이 없어요.<br>부모 탭에서 일정을 넣거나, 설정에서 일정 파일을 가져와 주세요.</div>';
   s.ranges.filter((r) => !(s.type === 'event' && r.title === s.place)).forEach((r) => { h += '<div class="ev-banner">' + esc(r.icon || '📅') + ' ' + esc(r.title) + ' <span>' + md(r.from) + ' ~ ' + md(r.to) + '</span></div>'; });
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
-    '<div class="now-head"><span>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
+    '<div class="now-head"><span' + (s.moving ? ' class="moving"' : '') + '>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
     '<div class="now-main"><div class="now-icon">' + esc(s.icon || TYPE_EMOJI[s.type] || '📍') + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
-  if (s.memo) h += '<div class="now-box">' + (s.type === 'event' ? '메모: ' : '할 일: ') + esc(s.memo) + '</div>';
-  if (s.bring) h += '<div class="now-box">준비물: ' + esc(s.bring) + '</div>';
+  const box = [s.memo ? (s.type === 'event' ? '메모: ' : '할 일: ') + s.memo : '', s.bring ? '준비물: ' + s.bring : ''].filter(Boolean).join(' · ');
+  if (box) h += '<div class="now-box">' + esc(box) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
   if (s.next) h += '<div class="next">' + esc(s.next) + '</div>';
   return h + '</section>' + routeHTML(d);

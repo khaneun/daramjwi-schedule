@@ -13,18 +13,18 @@ input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .top { padding: calc(16px + env(safe-area-inset-top)) 20px 8px; }
 .date { font-size: 22px; color: #5A4A3E; }
 .clock { font-size: 52px; line-height: 1.1; }
-.now { margin: 8px 16px 0; padding: 18px 20px; border-radius: 24px; }
+.now { margin: 8px 16px 0; padding: 18px 20px; border-radius: 24px; height: 262px; display: flex; flex-direction: column; overflow: hidden; }
 .now-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 17px; }
 .pill { font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; }
 .now-main { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
 .now-icon { width: 64px; height: 64px; flex: none; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; font-size: 34px; }
-.now-place { font-size: 36px; line-height: 1.15; word-break: keep-all; }
+.now-place { font-size: 36px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .now-time { font-size: 17px; font-weight: 500; }
-.now-box { margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; }
+.now-box { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; margin-top: 12px; padding: 8px 12px; border-radius: 12px; background: #fff; font-size: 16px; font-weight: 700; }
 .bar { margin-top: 12px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.75); overflow: hidden; }
 .bar > div { height: 100%; border-radius: 5px; }
 .small { font-size: 14px; font-weight: 500; margin-top: 4px; }
-.next { margin-top: 10px; font-size: 16px; font-weight: 700; }
+.next { margin-top: auto; padding-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 16px; font-weight: 700; }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; padding: 12px 16px 0; }
 .chip { padding: 5px 10px; border-radius: 999px; font-size: 14px; border: 1.5px solid #E4DDD3; background: #fff; }
 
@@ -179,3 +179,6 @@ body.kidmode #app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 @keyframes sq-trot { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
 @keyframes sq-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04, .97); } }
 @media (prefers-reduced-motion: reduce) { .sq-walking, .sq-at { animation: none !important; } }
+
+/* 이동 중 문구는 눈에 띄게 */
+.now-head .moving { background: #C2410C; color: #fff; font-weight: 800; font-size: 18px; padding: 4px 12px; border-radius: 999px; -webkit-text-stroke: .4px #fff; }

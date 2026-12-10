@@ -84,17 +84,16 @@ function emptyData() {
   return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
 }
 function normalize(d) {
-  const out = emptyData();
+  const out = emptyData(); const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
   const sw = (d.schedule && d.schedule.week) || {};
   const hw = (d.homework && d.homework.week) || {};
   WEEK.forEach(([k]) => {
-    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: x.icon || '', memo: x.memo || '', bring: x.bring || '' }));
+    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: x.icon || '', memo: x.memo || '', bring: x.bring || '', notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
     out.homework.week[k] = (hw[k] || []).map((x) => ({ id: x.id || 'h' + uid(), title: x.title || '숙제', subject: x.subject || '', level: [1, 2, 3].includes(Number(x.level)) ? Number(x.level) : 2, minutes: Number(x.minutes) || 10, status: ST[x.status] ? x.status : 'todo', makeup: !!x.makeup, weekendDone: !!x.weekendDone }));
   });
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
   if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
-  const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
   if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
@@ -145,7 +144,7 @@ async function pull(force) {
     return false;
   } catch (e) { sync.status = 'off'; return false; } finally { sync.busy = false; }
 }
-const idle = () => !ui.form && !ui.sel && !ui.celebrate && !drag && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+const idle = () => !ui.form && !ui.memo && !ui.sel && !ui.celebrate && !drag && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 async function pullAndRender() { if (await pull()) { rollWeek(); if (idle()) render(); } }
 
 let data = load();
@@ -274,6 +273,7 @@ function sqPic(stop, last) {
   if (/영어|어학원|english|reading|리딩|\bMI\b|🔤/i.test(t)) return 'sq-english.png';
   return 'squirrel.png';
 }
+const todayNotes = (it, ds) => (it.notes || []).filter((n) => !n.date || n.date === ds).map((n) => n.text);
 function dayStops(items) {
   const WALK = 15; const out = [];
   const addHome = (arrive, leave) => { const l = out[out.length - 1]; if (l && l.home) { l.leave = leave; return; } out.push({ home: true, place: '집', icon: '🏠', arrive, leave }); };
@@ -284,7 +284,7 @@ function dayStops(items) {
     if (it.type === 'home') { if (idx > 0) addHome(toMin(it.start), toMin(it.end)); return; }
     const prev = items[idx - 1];
     if (prev && prev.type !== 'home') { const g = toMin(it.start) - toMin(prev.end); if (g >= HOME_GAP) { const w = Math.min(WALK, Math.floor(g / 3)); addHome(toMin(prev.end) + w, toMin(it.start) - w); } }
-    out.push({ place: it.place, icon: it.icon || TYPE_EMOJI[it.type], type: it.type, arrive: toMin(it.start), leave: toMin(it.end), start: it.start, end: it.end });
+    out.push({ place: it.place, icon: it.icon || TYPE_EMOJI[it.type], type: it.type, arrive: toMin(it.start), leave: toMin(it.end), start: it.start, end: it.end, note: (it.type === 'event' ? [it.memo].filter(Boolean) : todayNotes(it, ymd(new Date()))).join(' · ') });
   });
   const lastIt = items[items.length - 1];
   if (lastIt.type === 'home') out[out.length - 1].leave = 9999; else addHome(toMin(lastIt.end) + WALK, 9999);
@@ -326,11 +326,12 @@ function routeHTML(date) {
   stops.forEach((st, i) => {
     const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
     const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : span(st.start, st.end, '~');
-    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 19 : 23) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
+    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + (st.note ? ' has-note" data-act="stopTip" data-v="' + i : '') + '">'+ (st.note ? '<circle cx="' + x + '" cy="' + y + '" r="34" fill="transparent"/>' : '') + '<circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 19 : 23) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
       '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
       lines(st.place).map((ln, k) => '<text class="stop-name" x="' + x + '" y="' + (y + 40 + k * 15) + '" text-anchor="middle">' + esc(ln) + '</text>').join('') +
       '<text class="stop-time" x="' + x + '" y="' + (y + 55 + (lines(st.place).length - 1) * 15) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
-      (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') + '</g>';
+      (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') +
+      (st.note ? '<g class="note-bell"><circle cx="' + (x - 19) + '" cy="' + (y - 17) + '" r="9" fill="#E5484D" stroke="#fff" stroke-width="2"/><text x="' + (x - 19) + '" y="' + (y - 12.5) + '" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">!</text></g>' : '') + '</g>';
   });
   // 다람쥐
   if (walk) {
@@ -340,6 +341,10 @@ function routeHTML(date) {
   } else {
     const [x, y] = P[at]; const S = 64; const last = at === stops.length - 1 && at > 0;
     h += '<g transform="translate(' + x + ' ' + (y - 52) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
+  }
+  if (ui.tip && stops[ui.tip] && stops[ui.tip].note) {
+    const [x, y] = P[ui.tip]; const BW = 210; const bx = Math.max(2, Math.min(W - BW - 2, x - BW / 2)); const by = Math.max(0, y - 112);
+    h += '<foreignObject x="' + bx + '" y="' + by + '" width="' + BW + '" height="96"><div xmlns="http://www.w3.org/1999/xhtml" class="tip"><img src="squirrel.png" alt=""><div><b>' + esc(stops[ui.tip].place) + '</b>' + esc(stops[ui.tip].note) + '</div></div></foreignObject>';
   }
   return h + '</svg></section>';
 }
@@ -438,7 +443,7 @@ function parentHTML() {
     sortedItems(pDay).forEach((r) => {
       const T = TYPE[r.type];
       h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, r.bring ? '준비물: ' + r.bring : ''].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="mini" data-act="editS" data-v="' + r.id + '">수정</button></div>';
+        '<button class="mini' + ((r.notes || []).length ? ' has-memo' : '') + '" data-act="memoS" data-v="' + r.id + '">메모' + ((r.notes || []).length ? ' ' + r.notes.length : '') + '</button><button class="mini" data-act="editS" data-v="' + r.id + '">수정</button></div>';
     });
     h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
   } else if (seg === 'events') {
@@ -488,7 +493,7 @@ function parentHTML() {
 const line = (x) => JSON.stringify(x).replace(/,"/g, ', "').replace(/":/g, '": ');
 function exportText() {
   const wk = (week, clean) => WEEK.map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < WEEK.length - 1 ? ',' : ''); }).join('\n');
-  const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; return o; };
+  const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
   return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
@@ -519,6 +524,21 @@ function overlaysHTML() {
       h += '<div class="overlay" data-act="closeSel" data-self="1"><div class="sheet"><div class="muted" style="font-size:15px;font-weight:500">' + DAYNAME[day] + '요일 · ' + esc(x.subject) + ' · ' + L.label + ' · ' + x.minutes + '분</div><div class="jua" style="font-size:26px">' + esc(x.title) + '</div>';
       COLS.forEach(([k, label]) => { h += '<button class="btn ' + (k === x.status ? 'cur' : '') + '" data-act="move" data-v="' + day + '|' + id + '|' + w + '|' + k + '">' + (k === x.status ? label + ' (지금 여기)' : MOVE_LABEL[k]) + '</button>'; });
       h += '<button class="btn ghostbtn" data-act="closeSel">닫기</button></div></div>';
+    }
+  }
+  if (ui.memo) {
+    const m = ui.memo; const r = (data.schedule.week[m.day] || []).find((x) => x.id === m.id);
+    if (r) {
+      const di = KEYS.indexOf(m.day); const today = new Date(); const dates = [];
+      for (let k = 0; dates.length < 8 && k < 70; k++) { const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + k); if (d.getDay() === di) dates.push(ymd(d)); }
+      h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + esc(r.place) + ' 메모</h2><p class="muted" style="margin:0;font-size:14px">' + DAYNAME[m.day] + '요일 ' + ampm(r.start) + ' 일정이에요. 아이 화면 "오늘의 길"에서 이곳을 누르면 다람쥐가 알려줘요.</p>';
+      const notes = (r.notes || []).slice().sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+      notes.forEach((n) => { h += '<div class="memo-row"><span class="tag" style="background:' + (n.date ? '#FFF1E0;color:#A24B00' : '#E6EFFD;color:#1D4E9E') + '">' + (n.date ? md(n.date) + ' 하루' : '매주') + '</span><span class="memo-text">' + esc(n.text) + '</span><button class="mini" data-act="memoDel" data-v="' + n.id + '" aria-label="메모 지우기">×</button></div>'; });
+      if (!notes.length) h += '<p class="muted" style="margin:0;font-size:14px">아직 메모가 없어요.</p>';
+      h += '<div class="row2" style="margin-top:6px"><button class="btn' + (m.scope === 'week' ? ' cur' : '') + '" data-act="memoScope" data-v="week">매주</button><button class="btn' + (m.scope === 'date' ? ' cur' : '') + '" data-act="memoScope" data-v="date">날짜 정하기</button></div>';
+      if (m.scope === 'date') h += '<label class="f">날짜 (' + DAYNAME[m.day] + '요일만)<select id="m_date">' + dates.map((d) => { const p = d.split('-').map(Number); return '<option value="' + d + '">' + p[1] + '월 ' + p[2] + '일 ' + DAYNAME[m.day] + '요일</option>'; }).join('') + '</select></label>';
+      h += '<label class="f">메모<input id="m_text" type="text" maxlength="120" placeholder="예: 리코더 챙기기 / 오늘 쉬어요 / 오늘은 4시에 끝나요"></label>' +
+        '<div class="row2"><button class="btn" data-act="memoClose">닫기</button><button class="btn primary" style="flex:2" data-act="memoAdd">메모 넣기</button></div></div></div>';
     }
   }
   if (ui.form) {
@@ -579,7 +599,7 @@ function render() {
   if (pin) { pin.addEventListener('input', () => { if (pin.value.length === 4) act.unlock(); }); }
 }
 
-let toastTimer = null;
+let toastTimer = null; let tipTimer = null;
 function toast(msg) { ui.toast = msg; render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ''; render(); }, 2200); }
 
 /* ---------- 동작 ---------- */
@@ -643,6 +663,19 @@ const act = {
   setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
   toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },
   acornFold: (v) => { if (v === '1') localStorage.setItem(ACORNFOLD_KEY, '1'); else localStorage.removeItem(ACORNFOLD_KEY); render(); },
+  stopTip: (v) => { ui.tip = Number(v); render(); clearTimeout(tipTimer); tipTimer = setTimeout(() => { ui.tip = null; render(); }, 6000); },
+  memoS: (v) => { ui.memo = { day: ui.pDay || 'mon', id: v, scope: 'week' }; render(); },
+  memoScope: (v) => { ui.memo.scope = v; render(); },
+  memoAdd: () => {
+    const m = ui.memo; const r = (data.schedule.week[m.day] || []).find((x) => x.id === m.id); if (!r) return;
+    const text = field('m_text').slice(0, 120); if (!text) { toast('메모 내용을 적어 주세요'); return; }
+    const date = m.scope === 'date' ? field('m_date') : '';
+    const today = ymd(new Date());
+    r.notes = (r.notes || []).filter((n) => !n.date || n.date >= today).concat([{ id: 'n' + uid(), date, text }]);
+    save(); toast('메모를 넣었어요'); render();
+  },
+  memoDel: (v) => { const m = ui.memo; const r = (data.schedule.week[m.day] || []).find((x) => x.id === m.id); if (!r) return; r.notes = (r.notes || []).filter((n) => n.id !== v); save(); render(); },
+  memoClose: () => { ui.memo = null; render(); },
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;
@@ -660,7 +693,7 @@ const act = {
       data.events = f.id ? data.events.map((x) => (x.id === f.id ? row : x)) : data.events.concat([row]);
     } else if (f.kind === 's') {
       const type = field('f_type') || 'academy';
-      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: field('f_bring') };
+      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: field('f_bring'), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
       if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
       const list = data.schedule.week[f.day];
       data.schedule.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);

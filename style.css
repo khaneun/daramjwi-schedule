@@ -207,3 +207,17 @@ body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px +
 .acorn-spacer { height: 150px; }
 .acorn-spacer.small { height: 60px; }
 .next-tag { display: inline-block; color: #fff; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-right: 8px; vertical-align: 1px; }
+
+/* 일정 메모 */
+.mini.has-memo { border-color: #E5484D; color: #C0262D; }
+.memo-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #F7F4EF; border-radius: 12px; }
+.memo-row .memo-text { flex: 1; min-width: 0; font-size: 15px; word-break: keep-all; }
+.memo-row .mini { height: 32px; width: 32px; padding: 0; color: #A12A1C; }
+.route-map .has-note { cursor: pointer; }
+.note-bell { animation: bell-pop 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes bell-pop { 0%, 70%, 100% { transform: scale(1); } 80% { transform: scale(1.25); } 90% { transform: scale(.95); } }
+.tip { display: flex; align-items: flex-start; gap: 6px; background: #fff; border: 2px solid #E8892B; border-radius: 16px; padding: 6px 8px; box-shadow: 0 4px 12px rgba(0,0,0,.12); font-family: 'Poor Story', sans-serif; font-size: 13px; line-height: 1.3; color: #3A2A1E; word-break: keep-all; animation: tip-in .25s ease-out; }
+.tip img { width: 34px; height: 34px; flex: none; }
+.tip b { display: block; color: #A24B00; font-size: 13px; }
+@keyframes tip-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.item .name { word-break: keep-all; }

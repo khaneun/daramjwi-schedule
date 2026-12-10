@@ -160,3 +160,18 @@ img, svg { -webkit-user-drag: none; user-drag: none; }
 .textdel { margin-top: 6px; align-self: center; border: none; background: none; color: #A12A1C; font-size: 14px; font-weight: 700; padding: 10px 16px; font-family: inherit; text-decoration: underline; text-underline-offset: 3px; }
 /* 아이 폰 모드: 아래 버튼 없음 */
 body.kidmode #app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+
+/* 오늘의 길 (이동 지도) */
+.route { margin: 14px 16px 0; padding: 12px 10px 6px; background: #EEF5E4; border: 1px solid #D6E6C6; border-radius: 24px; }
+.route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 6px; font-size: 13px; font-weight: 700; color: #3F5A2C; }
+.route-head .jua { font-size: 20px; color: #2F4A1F; }
+.route-map { display: block; overflow: visible; }
+.route-map .stop-name { font-size: 13px; font-weight: 700; fill: #3A2A1E; }
+.route-map .stop-time { font-size: 11px; font-weight: 500; fill: #6B5E55; }
+.route-map .stop.done { opacity: .6; }
+.route-map .stop.cur .stop-name { fill: #8A4B1F; }
+.sq-walking { animation: sq-trot .6s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+.sq-at { animation: sq-breathe 2.4s ease-in-out infinite; transform-box: fill-box; transform-origin: center bottom; }
+@keyframes sq-trot { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-5px) rotate(3deg); } }
+@keyframes sq-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.04, .97); } }
+@media (prefers-reduced-motion: reduce) { .sq-walking, .sq-at { animation: none !important; } }

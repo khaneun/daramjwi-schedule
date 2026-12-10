@@ -3,7 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..');
 const out = path.join(root, 'www');
-const files = ['index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'acorn-bg.svg', 'squirrel.png', 'privacy.html', 'default-data.json'];
+const files = ['index.html', 'app.js', 'style.css', 'manifest.webmanifest', 'acorn-bg.svg', 'squirrel.png', 'sq-walk.png', 'sq-math.png', 'sq-english.png', 'sq-climb.png', 'sq-cheer.png', 'privacy.html', 'default-data.json'];
 fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(path.join(out, 'icons'), { recursive: true });
 files.forEach((f) => fs.copyFileSync(path.join(root, f), path.join(out, f)));

@@ -261,6 +261,80 @@ const typeIcon = {
   home: '<svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>'
 };
 
+/* ---------- 오늘의 길 (이동 지도) ---------- */
+function sqPic(stop, last) {
+  if (stop.home) return last ? 'sq-cheer.png' : 'squirrel.png';
+  const t = (stop.place || '') + ' ' + (stop.icon || '');
+  if (/클라이밍|climb|🧗/i.test(t)) return 'sq-climb.png';
+  if (/수학|해법|CMS|math|연산|📐/i.test(t)) return 'sq-math.png';
+  if (/영어|어학원|english|reading|리딩|\bMI\b|🔤/i.test(t)) return 'sq-english.png';
+  return 'squirrel.png';
+}
+function dayStops(items) {
+  const WALK = 15; const out = [];
+  const addHome = (arrive, leave) => { const l = out[out.length - 1]; if (l && l.home) { l.leave = leave; return; } out.push({ home: true, place: '집', icon: '🏠', arrive, leave }); };
+  const outs = items.filter((i) => i.type !== 'home');
+  if (!outs.length) return [];
+  addHome(-1, toMin(items[0].type === 'home' ? items[0].end : items[0].start) - (items[0].type === 'home' ? 0 : 20));
+  items.forEach((it, idx) => {
+    if (it.type === 'home') { if (idx > 0) addHome(toMin(it.start), toMin(it.end)); return; }
+    const prev = items[idx - 1];
+    if (prev && prev.type !== 'home') { const g = toMin(it.start) - toMin(prev.end); if (g >= HOME_GAP) { const w = Math.min(WALK, Math.floor(g / 3)); addHome(toMin(prev.end) + w, toMin(it.start) - w); } }
+    out.push({ place: it.place, icon: it.icon || TYPE_EMOJI[it.type], type: it.type, arrive: toMin(it.start), leave: toMin(it.end), start: it.start, end: it.end });
+  });
+  const lastIt = items[items.length - 1];
+  if (lastIt.type === 'home') out[out.length - 1].leave = 9999; else addHome(toMin(lastIt.end) + WALK, 9999);
+  out[out.length - 1].leave = 9999;
+  return out;
+}
+function routeHTML(date) {
+  const di = date.getDay(); const ds = ymd(date);
+  if (di === 0 || di === 6 || rangesOn(ds).some((r) => r.skip)) return '';
+  const items = sortedItems(KEYS[di]).concat(timedOn(ds)).sort((a, b) => toMin(a.start) - toMin(b.start));
+  const stops = dayStops(items); if (stops.length < 2) return '';
+  const mins = date.getHours() * 60 + date.getMinutes();
+  const W = 340; const ROW = 94; const TOP = 46; const H = TOP + (stops.length - 1) * ROW + 70;
+  const P = stops.map((st, i) => [i % 2 ? 252 : 88, TOP + i * ROW]);
+  const seg = (i) => { const [x1, y1] = P[i]; const [x2, y2] = P[i + 1]; const d = (y2 - y1) * 0.62; return [x1, y1, x1, y1 + d, x2, y2 - d, x2, y2]; };
+  const bez = (c, t) => { const u = 1 - t; const f = (a, b, cc, dd) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * cc + t * t * t * dd; return [f(c[0], c[2], c[4], c[6]), f(c[1], c[3], c[5], c[7])]; };
+  let path = 'M' + P[0][0] + ' ' + P[0][1];
+  for (let i = 0; i < stops.length - 1; i++) { const c = seg(i); path += ' C' + c.slice(2).join(' '); }
+  // 지금 다람쥐 위치
+  let at = -1; let walk = null;
+  for (let i = 0; i < stops.length; i++) {
+    if (mins < stops[i].arrive) { const prev = stops[i - 1]; const t = Math.max(0.08, Math.min(0.92, (mins - prev.leave) / Math.max(1, stops[i].arrive - prev.leave))); walk = { i: i - 1, t }; break; }
+    if (mins < stops[i].leave) { at = i; break; }
+  }
+  if (at < 0 && !walk) at = stops.length - 1;
+  let h = '<section class="route"><div class="route-head"><span class="jua">오늘의 길</span><span>' + (walk ? '🎒 ' + esc(stops[walk.i + 1].place) + ' 가는 길' : at === stops.length - 1 && mins >= stops[at].arrive && at > 0 ? '🏠 집에 도착! 수고했어요' : at === 0 ? '🏠 집에서 출발 준비' : '📍 ' + esc(stops[at].place) + '에 있어요') + '</span></div>' +
+    '<svg class="route-map" viewBox="0 0 ' + W + ' ' + H + '" width="100%" aria-label="오늘 이동 지도">';
+  // 풀·나무 장식
+  const deco = ['🌳', '🌼', '🌲', '🍄', '🌷', '🌳'];
+  for (let i = 0; i < stops.length - 1; i++) { const [x, y] = bez(seg(i), 0.5); h += '<text x="' + (i % 2 ? 18 : 322) + '" y="' + (y + 6) + '" font-size="18" text-anchor="middle" opacity=".85">' + deco[i % deco.length] + '</text>'; }
+  h += '<path d="' + path + '" fill="none" stroke="#E3CFA8" stroke-width="22" stroke-linecap="round"/>' +
+    '<path d="' + path + '" fill="none" stroke="#F3E6C9" stroke-width="15" stroke-linecap="round"/>' +
+    '<path d="' + path + '" fill="none" stroke="#B9946A" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>';
+  stops.forEach((st, i) => {
+    const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
+    const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : short(st.start) + '~' + short(st.end);
+    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 20 : 24) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
+      '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
+      '<text class="stop-name" x="' + x + '" y="' + (y + 44) + '" text-anchor="middle">' + esc(st.place) + '</text>' +
+      '<text class="stop-time" x="' + x + '" y="' + (y + 59) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
+      (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') + '</g>';
+  });
+  // 다람쥐
+  if (walk) {
+    const c = seg(walk.i); const [x, y] = bez(c, walk.t); const [x2] = bez(c, Math.min(1, walk.t + 0.05));
+    const flip = x2 > x + 0.3; const S = 66;
+    h += '<g transform="translate(' + x.toFixed(1) + ' ' + (y - S * 0.62).toFixed(1) + ')"><g class="sq-walking"><image href="sq-walk.png" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"' + (flip ? ' transform="scale(-1 1)"' : '') + '/></g></g>';
+  } else {
+    const [x, y] = P[at]; const S = 78; const last = at === stops.length - 1 && at > 0; const side = at % 2 ? -1 : 1;
+    h += '<g transform="translate(' + (x + side * 62) + ' ' + (y - 8) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
+  }
+  return h + '</svg></section>';
+}
+
 /* ---------- 아이 탭 ---------- */
 function kidTabsHTML() {
   return '<div class="segs" style="padding-top:calc(12px + env(safe-area-inset-top))">' +
@@ -284,7 +358,7 @@ function kidNowHTML() {
   h += '</section><div class="chips">';
   if (!s.items.length) h += '<span class="muted" style="font-size:13px">오늘은 학교·학원 일정이 없어요</span>';
   s.items.forEach((c) => { h += '<span class="chip" style="' + (c.on ? 'background:' + c.C.bg + ';color:' + c.C.fg + ';border-color:' + c.C.fg + ';font-weight:700' : c.past ? 'color:#766B62;text-decoration:line-through' : '') + '">' + esc(c.text) + '</span>'; });
-  return h + '</div>';
+  return h + '</div>' + routeHTML(d);
 }
 
 function acornBoardHTML() {

@@ -206,3 +206,4 @@ body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px +
 .acorn-pill .num { color: #C2410C; font-size: 19px; }
 .acorn-spacer { height: 150px; }
 .acorn-spacer.small { height: 60px; }
+.next-tag { display: inline-block; color: #fff; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-right: 8px; vertical-align: 1px; }

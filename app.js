@@ -364,7 +364,7 @@ function kidNowHTML() {
   const box = [s.type === 'event' && s.memo ? '메모: ' + s.memo : '', s.bring ? '준비물: ' + s.bring : ''].filter(Boolean).join(' · ');
   if (box) h += '<div class="now-box">' + esc(box) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
-  if (s.next) h += '<div class="next">' + esc(s.next) + '</div>';
+  if (s.next) h += '<div class="next">' + (s.next.startsWith('다음: ') ? '<span class="next-tag" style="background:' + T.fg + '">다음</span>' + esc(s.next.slice(4)) : esc(s.next)) + '</div>';
   return h + '</section>' + routeHTML(d);
 }
 

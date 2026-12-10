@@ -13,7 +13,7 @@ input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .top { padding: calc(16px + env(safe-area-inset-top)) 20px 8px; }
 .date { font-size: 22px; color: #5A4A3E; }
 .clock { font-size: 52px; line-height: 1.1; }
-.now { margin: 8px 16px 0; padding: 18px 20px; border-radius: 24px; height: 262px; display: flex; flex-direction: column; overflow: hidden; }
+.now { margin: 8px 16px 0; padding: 18px 20px; border-radius: 24px; height: 206px; display: flex; flex-direction: column; overflow: hidden; }
 .now-head { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 17px; }
 .pill { font-size: 14px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: #fff; }
 .now-main { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
@@ -170,7 +170,7 @@ body.kidmode #app { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
 .route-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 0 6px; font-size: 15px; font-weight: 700; color: #3F5A2C; }
 .route-head .jua { font-size: 20px; color: #2F4A1F; }
 .route-map { display: block; overflow: visible; }
-.route-map .stop-name { font-size: 15px; font-weight: 700; fill: #3A2A1E; }
+.route-map .stop-name { font-size: 16px; font-weight: 700; fill: #3A2A1E; }
 .route-map .stop-time { font-size: 13px; font-weight: 500; fill: #6B5E55; }
 .route-map .stop.done { opacity: .6; }
 .route-map .stop.cur .stop-name { fill: #8A4B1F; }

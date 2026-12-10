@@ -195,7 +195,7 @@ function nowStatus(date) {
   const nxtOut = items.find((i) => toMin(i.start) > mins && i.type !== 'home');
   const prev = items.slice().reverse().find((i) => toMin(i.end) <= mins);
   const gap = nxt ? toMin(nxt.start) - (prev ? toMin(prev.end) : -999) : 999;
-  const after = (i) => { const n = items[items.indexOf(i) + 1]; return n ? '다음: ' + short(n.start) + ' ' + (n.type === 'home' ? '집 ' + (n.memo || '') : n.place) : '오늘 일정은 여기까지!'; };
+  const after = (i) => { const n = items[items.indexOf(i) + 1]; return n ? '다음: ' + short(n.start) + ' ' + (n.type === 'home' ? '집' : n.place) : '오늘 일정은 여기까지!'; };
   let s;
   if (cur) {
     const st = toMin(cur.start); const en = toMin(cur.end); const home = cur.type === 'home';
@@ -296,12 +296,12 @@ function routeHTML(date) {
   const mins = date.getHours() * 60 + date.getMinutes();
   // 한 줄에 4곳씩, 줄이 바뀌면 반대 방향으로 (ㄹ자 길)
   const PER = 4; const rows = Math.ceil(stops.length / PER);
-  const W = 340; const GAP = 84; const X0 = 44; const ROWH = 120; const TOP = 62; const H = TOP + (Math.max(rows, 2) - 1) * ROWH + 44; // 높이를 늘 같게
+  const W = 340; const GAP = 82; const X0 = 47; const ROWH = 142; const TOP = 80; const H = TOP + (Math.max(rows, 2) - 1) * ROWH + 52; // 높이를 늘 같게
   const P = stops.map((st, i) => { const r = Math.floor(i / PER); const c = i % PER; return [X0 + (r % 2 ? PER - 1 - c : c) * GAP, TOP + r * ROWH]; });
   const seg = (i) => {
     const [x1, y1] = P[i]; const [x2, y2] = P[i + 1];
     if (y1 === y2) { const b = i % 2 ? 10 : -10; const dx = (x2 - x1) / 3; return [x1, y1, x1 + dx, y1 + b, x2 - dx, y2 + b, x2, y2]; }
-    const out = x1 > W / 2 ? 46 : -46; return [x1, y1, x1 + out, y1, x2 + out, y2, x2, y2];
+    const out = x1 > W / 2 ? 42 : -42; return [x1, y1, x1 + out, y1, x2 + out, y2, x2, y2];
   };
   const bez = (c, t) => { const u = 1 - t; const f = (a, b, cc, dd) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * cc + t * t * t * dd; return [f(c[0], c[2], c[4], c[6]), f(c[1], c[3], c[5], c[7])]; };
   let path = 'M' + P[0][0] + ' ' + P[0][1];
@@ -322,20 +322,20 @@ function routeHTML(date) {
   stops.forEach((st, i) => {
     const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
     const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : short(st.start) + '~' + short(st.end);
-    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 15 : 18) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3 : 2) + '"/>' +
-      '<text x="' + x + '" y="' + (y + 6) + '" font-size="' + (st.home ? 14 : 17) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
-      '<text class="stop-name" x="' + x + '" y="' + (y + 34) + '" text-anchor="middle">' + esc(nm(st.place)) + '</text>' +
-      '<text class="stop-time" x="' + x + '" y="' + (y + 48) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
-      (done ? '<text x="' + (x + 15) + '" y="' + (y - 10) + '" font-size="11" text-anchor="middle">✅</text>' : '') + '</g>';
+    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 19 : 23) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
+      '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
+      '<text class="stop-name" x="' + x + '" y="' + (y + 42) + '" text-anchor="middle">' + esc(nm(st.place)) + '</text>' +
+      '<text class="stop-time" x="' + x + '" y="' + (y + 58) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
+      (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') + '</g>';
   });
   // 다람쥐
   if (walk) {
     const c = seg(walk.i); const [x, y] = bez(c, walk.t); const [x2] = bez(c, Math.min(1, walk.t + 0.05));
-    const flip = x2 > x + 0.3; const S = 44;
+    const flip = x2 > x + 0.3; const S = 58;
     h += '<g transform="translate(' + x.toFixed(1) + ' ' + (y - S * 0.55).toFixed(1) + ')"><g class="sq-walking"><image href="sq-walk.png" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"' + (flip ? ' transform="scale(-1 1)"' : '') + '/></g></g>';
   } else {
-    const [x, y] = P[at]; const S = 50; const last = at === stops.length - 1 && at > 0;
-    h += '<g transform="translate(' + x + ' ' + (y - 40) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
+    const [x, y] = P[at]; const S = 64; const last = at === stops.length - 1 && at > 0;
+    h += '<g transform="translate(' + x + ' ' + (y - 52) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
   }
   return h + '</svg></section>';
 }
@@ -356,7 +356,8 @@ function kidNowHTML() {
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
     '<div class="now-head"><span' + (s.moving ? ' class="moving"' : '') + '>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
     '<div class="now-main"><div class="now-icon">' + esc(s.icon || TYPE_EMOJI[s.type] || '📍') + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
-  const box = [s.memo ? (s.type === 'event' ? '메모: ' : '할 일: ') + s.memo : '', s.bring ? '준비물: ' + s.bring : ''].filter(Boolean).join(' · ');
+  // 집에서 할 일은 숙제 보드에 있으니 여기선 안 보여요. 특별 일정 메모와 준비물만.
+  const box = [s.type === 'event' && s.memo ? '메모: ' + s.memo : '', s.bring ? '준비물: ' + s.bring : ''].filter(Boolean).join(' · ');
   if (box) h += '<div class="now-box">' + esc(box) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
   if (s.next) h += '<div class="next">' + esc(s.next) + '</div>';

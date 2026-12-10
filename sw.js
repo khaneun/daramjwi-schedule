@@ -1,10 +1,10 @@
 // 오프라인에서도 열리도록 앱 파일을 휴대폰에 저장해 둡니다.
 // 앱을 고친 뒤에는 아래 VERSION 숫자를 올려야 새 버전이 받아집니다.
-const VERSION = 'daramjwi-v13';
+const VERSION = 'daramjwi-v14';
 const FILES = ['./', 'default-data.json', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'acorn-bg.svg', 'squirrel.png', 'sq-walk.png', 'sq-math.png', 'sq-english.png', 'sq-climb.png', 'sq-cheer.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -17,7 +17,7 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== self.location.origin) return;
   // 인터넷이 되면 새 파일, 안 되면 저장해 둔 파일
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone();
       caches.open(VERSION).then((c) => c.put(e.request, copy));
       return res;

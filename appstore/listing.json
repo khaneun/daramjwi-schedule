@@ -1,0 +1,11 @@
+{
+  "subtitle": "아이 일정과 숙제를 한눈에",
+  "promotionalText": "지금 어디에 있어야 하는지, 오늘 숙제는 뭐가 남았는지 아이가 한눈에 봐요. 숙제를 다 하면 도토리를 모아요!",
+  "description": "다람쥐스케줄은 초등학생 아이가 스스로 하루를 챙길 수 있게 돕는 일정·숙제 앱이에요.\n\n• 지금 있어야 할 곳: 학교, 학원, 집 중 지금 어디에 있어야 하는지와 끝나기까지 남은 시간을 크게 보여줘요.\n• 오늘의 길: 집에서 출발해 학교와 학원을 거쳐 집으로 돌아오는 길을 그림 지도로 보여줘요. 다람쥐가 지금 있는 곳에 서 있어요.\n• 메모 알림: 준비물이나 바뀐 시간처럼 부모님이 남긴 메모가 있으면 알림 표시가 뜨고, 누르면 다람쥐가 알려줘요.\n• 숙제 보드: 요일별 숙제를 할 일과 다 했어요로 옮기며 챙겨요.\n• 도토리 모으기: 그날 숙제를 다 하면 도토리 1개! 한 달 동안 모으고 5개마다 큰 도토리가 돼요.\n• 부모 탭: 비밀번호로 잠긴 부모 탭에서 주간 스케줄, 숙제, 병원이나 방학 같은 추가 일정을 넣어요.\n• 가족 연동: 가족 코드를 넣으면 부모 폰과 아이 폰이 같은 일정을 봐요.\n• 오늘 날씨도 함께 보여줘요.\n\n광고와 가입이 없어요.",
+  "keywords": "시간표,일정,숙제,초등학생,아이,학원,스케줄,플래너,도토리,다람쥐,준비물,가족",
+  "supportUrl": "https://github.com/khaneun/daramjwi-schedule/issues",
+  "privacyPolicyUrl": "https://khaneun.github.io/daramjwi-schedule/privacy.html",
+  "copyright": "2026 한기훈",
+  "reviewNotes": "This is a daily schedule and homework app for a child. No account is needed. The parent tab (lock icon at the bottom) is protected by a PIN so the child cannot change settings. Review PIN: 0903. In the parent tab you can edit the weekly schedule, homework, extra events and memos. Family sync is optional and uses a random 16-character family code (Settings in the parent tab).",
+  "screenshots": ["1-now.png", "2-memo.png", "3-homework.png", "4-parent.png"]
+}

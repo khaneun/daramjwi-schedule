@@ -1,0 +1,39 @@
+name: 앱스토어 심사 정보 넣기·제출
+
+on:
+  workflow_dispatch:
+    inputs:
+      submit:
+        description: "정보를 넣은 뒤 심사에 제출하기"
+        type: boolean
+        default: false
+      build_number:
+        description: "고를 빌드 번호 (비우면 가장 최근에 처리된 빌드)"
+        type: string
+        default: ""
+
+jobs:
+  appstore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ASC_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+      ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
+      REVIEW_FIRST_NAME: ${{ secrets.REVIEW_FIRST_NAME }}
+      REVIEW_LAST_NAME: ${{ secrets.REVIEW_LAST_NAME }}
+      REVIEW_PHONE: ${{ secrets.REVIEW_PHONE }}
+      REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
+      SUBMIT: ${{ inputs.submit }}
+      BUILD_NUMBER: ${{ inputs.build_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 심사 정보 넣기
+        run: |
+          pip install -q pyjwt cryptography requests
+          KEY_PATH="$RUNNER_TEMP/AuthKey.p8"
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$KEY_PATH"
+          KEY_PATH="$KEY_PATH" python scripts/asc.py

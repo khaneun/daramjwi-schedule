@@ -296,7 +296,7 @@ function routeHTML(date) {
   const mins = date.getHours() * 60 + date.getMinutes();
   // 한 줄에 4곳씩, 줄이 바뀌면 반대 방향으로 (ㄹ자 길)
   const PER = 4; const rows = Math.ceil(stops.length / PER);
-  const W = 340; const GAP = 82; const X0 = 47; const ROWH = 142; const TOP = 80; const H = TOP + (Math.max(rows, 2) - 1) * ROWH + 52; // 높이를 늘 같게
+  const W = 340; const GAP = 82; const X0 = 47; const ROWH = 146; const TOP = 76; const H = TOP + (Math.max(rows, 2) - 1) * ROWH + 78; // 높이를 늘 같게
   const P = stops.map((st, i) => { const r = Math.floor(i / PER); const c = i % PER; return [X0 + (r % 2 ? PER - 1 - c : c) * GAP, TOP + r * ROWH]; });
   const seg = (i) => {
     const [x1, y1] = P[i]; const [x2, y2] = P[i + 1];
@@ -318,14 +318,15 @@ function routeHTML(date) {
   h += '<path d="' + path + '" fill="none" stroke="#E3CFA8" stroke-width="18" stroke-linecap="round"/>' +
     '<path d="' + path + '" fill="none" stroke="#F3E6C9" stroke-width="12" stroke-linecap="round"/>' +
     '<path d="' + path + '" fill="none" stroke="#B9946A" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>';
-  const nm = (t) => (t.length > 6 ? t.slice(0, 5) + '…' : t);
+  // 긴 이름은 두 줄로 (띄어쓰기에서, 없으면 가운데에서)
+  const lines = (t) => { if (t.length <= 6) return [t]; const sp = t.indexOf(' '); if (sp > 0) return [t.slice(0, sp), t.slice(sp + 1)]; const m = Math.ceil(t.length / 2); return [t.slice(0, m), t.slice(m)]; };
   stops.forEach((st, i) => {
     const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
     const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : short(st.start) + '~' + short(st.end);
     h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 19 : 23) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
       '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
-      '<text class="stop-name" x="' + x + '" y="' + (y + 42) + '" text-anchor="middle">' + esc(nm(st.place)) + '</text>' +
-      '<text class="stop-time" x="' + x + '" y="' + (y + 58) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
+      lines(st.place).map((ln, k) => '<text class="stop-name" x="' + x + '" y="' + (y + 40 + k * 15) + '" text-anchor="middle">' + esc(ln) + '</text>').join('') +
+      '<text class="stop-time" x="' + x + '" y="' + (y + 55 + (lines(st.place).length - 1) * 15) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
       (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') + '</g>';
   });
   // 다람쥐

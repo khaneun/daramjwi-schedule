@@ -67,6 +67,7 @@ const ampm = (t) => { const m = toMin(t); const h = Math.floor(m / 60); return (
 const TYPE_EMOJI = { school: '🏫', academy: '📚', home: '🏠', event: '📅' };
 const KIDMODE_KEY = 'daramjwi-kidmode';
 const kidMode = () => localStorage.getItem(KIDMODE_KEY) === '1';
+const dur = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = (t) => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
 const short = (t) => { const m = toMin(t); const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
@@ -198,9 +199,9 @@ function nowStatus(date) {
   let s;
   if (cur) {
     const st = toMin(cur.start); const en = toMin(cur.end); const home = cur.type === 'home';
-    s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: short(cur.start) + ' ~ ' + short(cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + (en - mins) + '분', next: after(cur) };
+    s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: short(cur.start) + ' ~ ' + short(cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + dur(en - mins), next: after(cur) };
   } else if (nxt && gap < HOME_GAP) {
-    s = { type: nxt.type, icon: nxt.icon, label: '이동해요! 다음 장소로', place: nxt.place, time: short(nxt.start) + ' 시작 · ' + (toMin(nxt.start) - mins) + '분 남았어요', bring: nxt.bring };
+    s = { type: nxt.type, icon: nxt.icon, label: '이동해요! 다음 장소로', place: nxt.place, time: short(nxt.start) + ' 시작 · ' + dur(toMin(nxt.start) - mins) + ' 남았어요', bring: nxt.bring };
   } else {
     s = { type: 'home', icon: '🏠', label: weekend ? '오늘은 쉬는 날' : '지금은 집으로', place: '집', time: nxtOut ? '다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : (weekend ? '주말 숙제를 확인해요' : '오늘 일정 끝! 수고했어요') };
     if (off) s = { type: 'event', icon: off.icon || '🌴', label: '오늘은 특별한 날', place: off.title, time: md(off.from) + ' ~ ' + md(off.to) + (nxtOut ? ' · 다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : ''), memo: off.memo };

@@ -294,9 +294,15 @@ function routeHTML(date) {
   const items = sortedItems(KEYS[di]).concat(timedOn(ds)).sort((a, b) => toMin(a.start) - toMin(b.start));
   const stops = dayStops(items); if (stops.length < 2) return '';
   const mins = date.getHours() * 60 + date.getMinutes();
-  const W = 340; const ROW = 94; const TOP = 46; const H = TOP + (stops.length - 1) * ROW + 70;
-  const P = stops.map((st, i) => [i % 2 ? 252 : 88, TOP + i * ROW]);
-  const seg = (i) => { const [x1, y1] = P[i]; const [x2, y2] = P[i + 1]; const d = (y2 - y1) * 0.62; return [x1, y1, x1, y1 + d, x2, y2 - d, x2, y2]; };
+  // 한 줄에 4곳씩, 줄이 바뀌면 반대 방향으로 (ㄹ자 길)
+  const PER = 4; const rows = Math.ceil(stops.length / PER);
+  const W = 340; const GAP = 84; const X0 = 44; const ROWH = 120; const TOP = 62; const H = TOP + (rows - 1) * ROWH + 44;
+  const P = stops.map((st, i) => { const r = Math.floor(i / PER); const c = i % PER; return [X0 + (r % 2 ? PER - 1 - c : c) * GAP, TOP + r * ROWH]; });
+  const seg = (i) => {
+    const [x1, y1] = P[i]; const [x2, y2] = P[i + 1];
+    if (y1 === y2) { const b = i % 2 ? 10 : -10; const dx = (x2 - x1) / 3; return [x1, y1, x1 + dx, y1 + b, x2 - dx, y2 + b, x2, y2]; }
+    const out = x1 > W / 2 ? 46 : -46; return [x1, y1, x1 + out, y1, x2 + out, y2, x2, y2];
+  };
   const bez = (c, t) => { const u = 1 - t; const f = (a, b, cc, dd) => u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * cc + t * t * t * dd; return [f(c[0], c[2], c[4], c[6]), f(c[1], c[3], c[5], c[7])]; };
   let path = 'M' + P[0][0] + ' ' + P[0][1];
   for (let i = 0; i < stops.length - 1; i++) { const c = seg(i); path += ' C' + c.slice(2).join(' '); }
@@ -309,29 +315,27 @@ function routeHTML(date) {
   if (at < 0 && !walk) at = stops.length - 1;
   let h = '<section class="route"><div class="route-head"><span class="jua">오늘의 길</span><span>' + (walk ? '🎒 ' + esc(stops[walk.i + 1].place) + ' 가는 길' : at === stops.length - 1 && mins >= stops[at].arrive && at > 0 ? '🏠 집에 도착! 수고했어요' : at === 0 ? '🏠 집에서 출발 준비' : '📍 ' + esc(stops[at].place) + '에 있어요') + '</span></div>' +
     '<svg class="route-map" viewBox="0 0 ' + W + ' ' + H + '" width="100%" aria-label="오늘 이동 지도">';
-  // 풀·나무 장식
-  const deco = ['🌳', '🌼', '🌲', '🍄', '🌷', '🌳'];
-  for (let i = 0; i < stops.length - 1; i++) { const [x, y] = bez(seg(i), 0.5); h += '<text x="' + (i % 2 ? 18 : 322) + '" y="' + (y + 6) + '" font-size="18" text-anchor="middle" opacity=".85">' + deco[i % deco.length] + '</text>'; }
-  h += '<path d="' + path + '" fill="none" stroke="#E3CFA8" stroke-width="22" stroke-linecap="round"/>' +
-    '<path d="' + path + '" fill="none" stroke="#F3E6C9" stroke-width="15" stroke-linecap="round"/>' +
+  h += '<path d="' + path + '" fill="none" stroke="#E3CFA8" stroke-width="18" stroke-linecap="round"/>' +
+    '<path d="' + path + '" fill="none" stroke="#F3E6C9" stroke-width="12" stroke-linecap="round"/>' +
     '<path d="' + path + '" fill="none" stroke="#B9946A" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round"/>';
+  const nm = (t) => (t.length > 6 ? t.slice(0, 5) + '…' : t);
   stops.forEach((st, i) => {
     const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
     const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : short(st.start) + '~' + short(st.end);
-    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 20 : 24) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
-      '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
-      '<text class="stop-name" x="' + x + '" y="' + (y + 44) + '" text-anchor="middle">' + esc(st.place) + '</text>' +
-      '<text class="stop-time" x="' + x + '" y="' + (y + 59) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
-      (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="14" text-anchor="middle">✅</text>' : '') + '</g>';
+    h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 15 : 18) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3 : 2) + '"/>' +
+      '<text x="' + x + '" y="' + (y + 6) + '" font-size="' + (st.home ? 14 : 17) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
+      '<text class="stop-name" x="' + x + '" y="' + (y + 34) + '" text-anchor="middle">' + esc(nm(st.place)) + '</text>' +
+      '<text class="stop-time" x="' + x + '" y="' + (y + 48) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
+      (done ? '<text x="' + (x + 15) + '" y="' + (y - 10) + '" font-size="11" text-anchor="middle">✅</text>' : '') + '</g>';
   });
   // 다람쥐
   if (walk) {
     const c = seg(walk.i); const [x, y] = bez(c, walk.t); const [x2] = bez(c, Math.min(1, walk.t + 0.05));
-    const flip = x2 > x + 0.3; const S = 66;
-    h += '<g transform="translate(' + x.toFixed(1) + ' ' + (y - S * 0.62).toFixed(1) + ')"><g class="sq-walking"><image href="sq-walk.png" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"' + (flip ? ' transform="scale(-1 1)"' : '') + '/></g></g>';
+    const flip = x2 > x + 0.3; const S = 44;
+    h += '<g transform="translate(' + x.toFixed(1) + ' ' + (y - S * 0.55).toFixed(1) + ')"><g class="sq-walking"><image href="sq-walk.png" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"' + (flip ? ' transform="scale(-1 1)"' : '') + '/></g></g>';
   } else {
-    const [x, y] = P[at]; const S = 78; const last = at === stops.length - 1 && at > 0; const side = at % 2 ? -1 : 1;
-    h += '<g transform="translate(' + (x + side * 62) + ' ' + (y - 8) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
+    const [x, y] = P[at]; const S = 50; const last = at === stops.length - 1 && at > 0;
+    h += '<g transform="translate(' + x + ' ' + (y - 40) + ')"><g class="sq-at"><image href="' + sqPic(stops[at], last) + '" x="' + (-S / 2) + '" y="' + (-S / 2) + '" width="' + S + '" height="' + S + '"/></g></g>';
   }
   return h + '</svg></section>';
 }
@@ -356,10 +360,7 @@ function kidNowHTML() {
   if (s.bring) h += '<div class="now-box">준비물: ' + esc(s.bring) + '</div>';
   if (s.pct != null) h += '<div class="bar"><div style="width:' + s.pct + '%;background:' + T.fg + '"></div></div><div class="small">' + esc(s.remain) + '</div>';
   if (s.next) h += '<div class="next">' + esc(s.next) + '</div>';
-  h += '</section><div class="chips">';
-  if (!s.items.length) h += '<span class="muted" style="font-size:15px">오늘은 학교·학원 일정이 없어요</span>';
-  s.items.forEach((c) => { h += '<span class="chip" style="' + (c.on ? 'background:' + c.C.bg + ';color:' + c.C.fg + ';border-color:' + c.C.fg + ';font-weight:700' : c.past ? 'color:#766B62;text-decoration:line-through' : '') + '">' + esc(c.text) + '</span>'; });
-  return h + '</div>' + routeHTML(d);
+  return h + '</section>' + routeHTML(d);
 }
 
 function acornBoardHTML() {

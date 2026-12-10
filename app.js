@@ -70,7 +70,10 @@ const kidMode = () => localStorage.getItem(KIDMODE_KEY) === '1';
 const dur = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = (t) => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
-const short = (t) => { const m = toMin(t); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }; // 24시간 (14:30)
+// 시계와 똑같이 오전·오후로 (예: 오후 2:30). 범위는 같은 오전/오후면 뒤쪽은 숫자만 (오후 2:30 ~ 4:00)
+const hm12 = (t) => { const m = toMin(t); return (Math.floor(m / 60) % 12 || 12) + ':' + String(m % 60).padStart(2, '0'); };
+const short = (t) => (toMin(t) < 720 ? '오전 ' : '오후 ') + hm12(t);
+const span = (a, b, sep) => short(a) + (sep || ' ~ ') + ((toMin(a) < 720) === (toMin(b) < 720) ? hm12(b) : short(b));
 const clock = (d) => { const h = d.getHours(); const hh = h % 12 || 12; return (h < 12 ? '오전 ' : '오후 ') + hh + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -199,7 +202,7 @@ function nowStatus(date) {
   let s;
   if (cur) {
     const st = toMin(cur.start); const en = toMin(cur.end); const home = cur.type === 'home';
-    s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: short(cur.start) + ' ~ ' + short(cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + dur(en - mins), next: after(cur) };
+    s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: span(cur.start, cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + dur(en - mins), next: after(cur) };
   } else if (nxt && gap < HOME_GAP) {
     s = { type: nxt.type, icon: nxt.icon, label: '🎒 이동해요! 다음 장소로', moving: true, place: nxt.place, time: short(nxt.start) + ' 시작 · ' + dur(toMin(nxt.start) - mins) + ' 남았어요', bring: nxt.bring };
   } else {
@@ -322,7 +325,7 @@ function routeHTML(date) {
   const lines = (t) => { if (t.length <= 6) return [t]; const sp = t.indexOf(' '); if (sp > 0) return [t.slice(0, sp), t.slice(sp + 1)]; const m = Math.ceil(t.length / 2); return [t.slice(0, m), t.slice(m)]; };
   stops.forEach((st, i) => {
     const [x, y] = P[i]; const done = (walk && i <= walk.i) || (at >= 0 && i < at); const cur = i === at;
-    const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : short(st.start) + '~' + short(st.end);
+    const timeLabel = i === 0 ? '출발' : i === stops.length - 1 ? '도착' : st.home ? '잠깐 집' : span(st.start, st.end, '~');
     h += '<g class="stop' + (done ? ' done' : '') + (cur ? ' cur' : '') + '"><circle cx="' + x + '" cy="' + y + '" r="' + (st.home ? 19 : 23) + '" fill="#fff" stroke="' + (cur ? '#8A4B1F' : done ? '#C9B9A6' : '#D8C3A0') + '" stroke-width="' + (cur ? 3.5 : 2.5) + '"/>' +
       '<text x="' + x + '" y="' + (y + 7) + '" font-size="' + (st.home ? 18 : 22) + '" text-anchor="middle">' + esc(st.icon || '📍') + '</text>' +
       lines(st.place).map((ln, k) => '<text class="stop-name" x="' + x + '" y="' + (y + 40 + k * 15) + '" text-anchor="middle">' + esc(ln) + '</text>').join('') +

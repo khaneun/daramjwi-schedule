@@ -71,7 +71,7 @@ nav.tabs > div { display: flex; gap: 8px; width: 100%; max-width: 448px; margin:
 .btn.cur { border-color: #8A4B1F; background: #F3EEE7; }
 .btn.ghostbtn { border: none; background: transparent; color: #6B5E55; font-weight: 500; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 700; }
-label.f input, label.f select, label.f textarea { height: 44px; border: 1.5px solid #D9D0C4; border-radius: 12px; padding: 0 12px; background: #fff; width: 100%; }
+label.f input, label.f select, label.f textarea { font-family: inherit; height: 44px; border: 1.5px solid #D9D0C4; border-radius: 12px; padding: 0 12px; background: #fff; width: 100%; }
 label.f textarea { height: 120px; padding: 10px 12px; font-size: 14px; font-family: ui-monospace, Menlo, monospace; }
 label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 700; }
 label.check input { width: 22px; height: 22px; }
@@ -221,3 +221,6 @@ body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px +
 .tip b { display: block; color: #A24B00; font-size: 13px; }
 @keyframes tip-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .item .name { word-break: keep-all; }
+/* 시간·날짜 칸: iOS에서 길이가 제각각 되지 않게 */
+label.f input[type="time"], label.f input[type="date"] { -webkit-appearance: none; appearance: none; display: block; min-width: 0; max-width: 100%; text-align: left; line-height: 40px; font-size: 16px; color: inherit; }
+label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="date"]::-webkit-date-and-time-value { text-align: left; }

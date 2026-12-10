@@ -384,7 +384,7 @@ function kidHwHTML() {
   STAMP_DAYS.forEach((k) => {
     const on = k === hwDay; const today = k === todayKey || (k === 'weekend' && isWeekendNow);
     const n = hwList(k).filter((x) => x.status !== 'done').length;
-    h += '<button class="day ' + (on ? 'on' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span>' + (st[k] ? '도토리!' : today ? '오늘' : n + '개 남음') + '</span></button>';
+    h += '<button class="day' + (on ? ' on' : '') + (today ? ' today' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span class="st-tag ' + (st[k] ? 'st-done' : 'st-left') + '">' + (st[k] ? '도토리!' : n + '개 남음') + '</span></button>';
   });
   h += '</div><div class="board" style="grid-template-columns:' + (list.some((x) => x.status === 'hold') ? 'repeat(3,minmax(0,1fr))' : 'minmax(0,1fr) minmax(0,1fr) 56px') + '">';
   COLS.forEach(([k, label, bg, fg]) => {

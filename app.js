@@ -70,7 +70,7 @@ const kidMode = () => localStorage.getItem(KIDMODE_KEY) === '1';
 const dur = (m) => (m >= 60 ? Math.floor(m / 60) + '시간' + (m % 60 ? ' ' + (m % 60) + '분' : '') : m + '분');
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toMin = (t) => { const p = String(t || '0:0').split(':').map(Number); return (p[0] || 0) * 60 + (p[1] || 0); };
-const short = (t) => { const m = toMin(t); const h = Math.floor(m / 60) % 12 || 12; return h + ':' + String(m % 60).padStart(2, '0'); };
+const short = (t) => { const m = toMin(t); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }; // 24시간 (14:30)
 const clock = (d) => { const h = d.getHours(); const hh = h % 12 || 12; return (h < 12 ? '오전 ' : '오후 ') + hh + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -368,11 +368,14 @@ function kidNowHTML() {
 function acornBoardHTML() {
   const st = stamps(); const now = new Date();
   const n = monthAcorns(now); const big = Math.floor(n / 5); const small = n % 5;
-  let h = '<section class="acorn-row"><div class="acorn-sq">' + squirrelSVG(64, squirrelMood(now), true) + '</div><div class="acorn-info">' +
-    '<div class="acorn-title jua">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div><div class="acorn-line">';
+  const mood = squirrelMood(now); const M = MOODS[mood] || MOODS.ready;
+  const talk = ui.poke ? ui.poke[1] : M.lines[now.getMinutes() % M.lines.length];
+  // 말풍선은 다람쥐 옆 한 줄로 (제목과 겹치지 않게)
+  let h = '<section class="acorn-row"><div class="acorn-sq">' + squirrelSVG(64, mood, false) + '</div><div class="acorn-info">' +
+    '<div class="acorn-say">' + esc(talk) + '</div><div class="acorn-title jua">' + (now.getMonth() + 1) + '월 도토리 ' + n + '개</div><div class="acorn-line">';
   for (let i = 0; i < big; i++) h += '<span class="big-acorn">' + acornSVG(34, true) + '</span>';
   for (let i = 0; i < 5; i++) h += '<span class="small-acorn">' + acornSVG(22, i < small) + '</span>';
-  h += '</div><div class="acorn-note">큰 도토리까지 ' + (5 - small) + '개 · 이번 주 ' + STAMP_DAYS.filter((k) => st[k]).length + '개</div></div></section>';
+  h += '</div><div class="acorn-note">큰 도토리까지 <b class="num">' + (5 - small) + '</b>개 · 이번 주 <b class="num">' + STAMP_DAYS.filter((k) => st[k]).length + '</b>개</div></div></section>';
   return h;
 }
 
@@ -550,10 +553,14 @@ function overlaysHTML() {
   return h;
 }
 
+const NAVFOLD_KEY = 'daramjwi-nav-folded';
 function navHTML() {
   if (kidMode()) return '';
+  const folded = localStorage.getItem(NAVFOLD_KEY) === '1';
+  document.body.classList.toggle('navfolded', folded);
+  if (folded) return '<nav class="tabs folded"><button class="nav-fold" data-act="navFold" data-v="0" aria-label="아래 메뉴 펼치기"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg></button></nav>';
   return '<nav class="tabs"><div><button class="tab ' + (ui.tab === 'kid' ? 'on' : '') + '" data-act="tab" data-v="kid" aria-label="아이">' + kidIcon + '</button>' +
-    '<button class="tab ' + (ui.tab === 'parent' ? 'on' : '') + '" data-act="tab" data-v="parent" aria-label="부모">' + lockIcon + '</button></div></nav>';
+    '<button class="tab ' + (ui.tab === 'parent' ? 'on' : '') + '" data-act="tab" data-v="parent" aria-label="부모">' + lockIcon + '</button><button class="nav-fold" data-act="navFold" data-v="1" aria-label="아래 메뉴 접기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div></nav>';
 }
 
 function render() {
@@ -634,6 +641,7 @@ const act = {
   },
   setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
   toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },
+  navFold: (v) => { if (v === '1') localStorage.setItem(NAVFOLD_KEY, '1'); else localStorage.removeItem(NAVFOLD_KEY); render(); },
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;

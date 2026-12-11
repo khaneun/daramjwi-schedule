@@ -46,23 +46,37 @@ let wx = null; try { wx = JSON.parse(localStorage.getItem(WX_KEY)); } catch (e) 
 let wxBusy = false;
 async function loadWeather(force) {
   const place = (data && data.settings.place) || '서울'; const ll = PLACES[place] || PLACES['서울'];
-  if (wxBusy || (!force && wx && wx.place === place && Date.now() - wx.at < 30 * 60000)) return;
+  if (wxBusy || (!force && wx && wx.hp && wx.place === place && Date.now() - wx.at < 30 * 60000)) return;
   wxBusy = true;
   try {
-    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + ll[0] + '&longitude=' + ll[1] + '&current=temperature_2m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1';
+    const u = 'https://api.open-meteo.com/v1/forecast?latitude=' + ll[0] + '&longitude=' + ll[1] + '&current=temperature_2m,weather_code&hourly=precipitation_probability,precipitation&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&forecast_days=1';
     const r = await fetch(u); if (!r.ok) throw new Error(r.status);
     const j = await r.json();
-    wx = { place, at: Date.now(), t: Math.round(j.current.temperature_2m), code: j.current.weather_code, max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), pop: j.daily.precipitation_probability_max[0] };
+    wx = { place, at: Date.now(), t: Math.round(j.current.temperature_2m), code: j.current.weather_code, max: Math.round(j.daily.temperature_2m_max[0]), min: Math.round(j.daily.temperature_2m_min[0]), pop: j.daily.precipitation_probability_max[0], day: ymd(new Date()), hp: (j.hourly && j.hourly.precipitation_probability) || null, hr: (j.hourly && j.hourly.precipitation) || null };
     localStorage.setItem(WX_KEY, JSON.stringify(wx));
     if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.form && !ui.sel) render();
   } catch (e) { /* 인터넷이 없으면 지난 날씨를 그대로 보여줘요 */ } finally { wxBusy = false; }
+}
+// 우산: 지금부터 오늘 마지막 바깥 일정이 끝날 때까지, 비 올 확률 60% 이상이거나 비가 조금이라도(0.3mm+) 올 때만.
+function needUmbrella() {
+  if (!wx) return false;
+  const now = new Date(); const rainNow = (wx.code >= 51 && wx.code <= 67) || (wx.code >= 80 && wx.code <= 82) || wx.code >= 95;
+  if (!wx.hp || wx.day !== ymd(now)) return rainNow;
+  const di = now.getDay(); const ds = ymd(now);
+  const outs = (di === 0 || di === 6 ? [] : sortedItems(KEYS[di])).concat(timedOn(ds)).filter((i) => i.type !== 'home');
+  const lastEnd = outs.reduce((m, i) => Math.max(m, toMin(i.end)), 0);
+  const from = now.getHours(); const to = Math.min(23, Math.max(from, Math.ceil(lastEnd / 60)));
+  if (lastEnd && toMin(String(from).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0')) >= lastEnd) return rainNow;
+  let maxP = 0; let mm = 0;
+  for (let h = from; h <= to; h++) { maxP = Math.max(maxP, wx.hp[h] || 0); mm += (wx.hr && wx.hr[h]) || 0; }
+  return rainNow || maxP >= 60 || mm >= 0.3;
 }
 function weatherHTML() {
   if (!wx || Date.now() - wx.at > 6 * 3600000) return '';
   const [ic, label] = WCODE(wx.code);
   return '<div class="wx"><div class="wx-main"><span class="wx-ic">' + ic + '</span><span class="jua wx-t">' + wx.t + '°</span></div>' +
     '<div class="wx-sub">' + label + ' · ' + wx.max + '° / ' + wx.min + '°</div>' +
-    (wx.pop >= 50 ? '<div class="wx-umb">☂️ 우산 챙겨요</div>' : '<div class="wx-sub">' + esc(wx.place) + '</div>') + '</div>';
+    (needUmbrella() ? '<div class="wx-umb">☂️ 우산 챙겨요</div>' : '<div class="wx-sub">' + esc(wx.place) + '</div>') + '</div>';
 }
 
 /* ---------- 작은 도구들 ---------- */
@@ -272,11 +286,14 @@ const typeIcon = {
 
 /* ---------- 오늘의 길 (이동 지도) ---------- */
 function sqPic(stop, last) {
-  if (stop.home) return last ? 'sq-cheer.png' : 'squirrel.png';
+  if (stop.home) return last ? 'sq-cheer.png' : 'sq-tv.png';
   const t = (stop.place || '') + ' ' + (stop.icon || '');
   if (/클라이밍|climb|🧗/i.test(t)) return 'sq-climb.png';
   if (/수학|해법|CMS|math|연산|📐/i.test(t)) return 'sq-math.png';
   if (/영어|어학원|english|reading|리딩|\bMI\b|🔤/i.test(t)) return 'sq-english.png';
+  if (/미술|그림|drawing|art|🎨|🖍/i.test(t)) return 'sq-art.png';
+  if (/피아노|piano|🎹/i.test(t)) return 'sq-piano.png';
+  if (/놀이|체육|운동|태권도|축구|수영|줄넘기|playground|🥋|⚽|🛝/i.test(t)) return 'sq-play.png';
   return 'squirrel.png';
 }
 const todayNotes = (it, ds) => (it.notes || []).filter((n) => !n.date || n.date === ds).map((n) => n.text);

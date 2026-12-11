@@ -249,11 +249,10 @@ function acornSVG(size, filled) {
 }
 /* 다람쥐 기분: 숙제 진행에 따라 모습이 바뀌어요 */
 const MOODS = {
-  ready: { fx: '', lines: ['같이 시작해 볼까?', '오늘 숙제 뭐부터 할래?', '도토리 모으러 가자!'] },
-  pant: { fx: '💦', lines: ['헥헥… 조금만 더!', '휴~ 힘내자!', '거의 반이야, 헥헥'] },
-  hop: { fx: '✨', lines: ['잘하고 있어! 콩콩!', '신난다~ 콩콩!', '조금만 더 하면 도토리!'] },
+  ready: { fx: '', lines: ['같이 시작해 볼까?', '오늘도 할 수 있어!', '도토리 모으러 가자!'] },
+  pant: { fx: '💦', lines: ['조금만 더 힘내!', '잘하고 있어, 파이팅!', '하나씩 하면 금방이야!'] },
+  hop: { fx: '✨', lines: ['거의 다 왔어! 힘내!', '조금만 더 하면 도토리!', '정말 잘하고 있어!'] },
   cheer: { fx: '🌟', lines: ['다 했다! 최고야!', '오늘 도토리 받았어!', '우와, 정말 잘했어!'] },
-  sleepy: { fx: '', lines: ['졸려… 내일 마저 하자', '하암~ 이제 잘 시간이야', '쿨쿨… 오늘도 수고했어'] },
   rest: { fx: '💕', lines: ['오늘은 숙제가 없어요!', '푹 쉬자~', '같이 놀자!'] },
   party: { fx: '🎉', lines: ['축하해!'] }
 };
@@ -264,7 +263,6 @@ function squirrelMood(now) {
   const done = list.filter((x) => x.status === 'done').length;
   if (!total) return 'rest';
   if (stampEarned(day)) return 'cheer';
-  if (now.getHours() >= 21 || now.getHours() < 6) return 'sleepy';
   if (done / total >= 0.5) return 'hop';
   if (done > 0) return 'pant';
   return 'ready';

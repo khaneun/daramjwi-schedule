@@ -340,6 +340,8 @@ function restHTML(pic, title, msg) {
   return '<section class="route rest"><div class="route-head"><span class="jua">오늘의 길</span><span>' + esc(title) + '</span></div>' +
     '<div class="rest-body"><img src="' + pic + '" alt="" class="rest-sq"><p class="jua">' + esc(msg) + '</p></div></section>';
 }
+// 메모 표시: 노란 말풍선 (누르면 다람쥐 말풍선이 열려요)
+const noteMark = (cx, cy) => '<g transform="translate(' + cx + ' ' + cy + ')"><g class="note-bell"><path d="M-11 -9 h22 a4 4 0 0 1 4 4 v9 a4 4 0 0 1 -4 4 h-12 l-6 5 v-5 h-4 a4 4 0 0 1 -4 -4 v-9 a4 4 0 0 1 4 -4 z" fill="#FFD54A" stroke="#8A4B1F" stroke-width="2" stroke-linejoin="round"/><circle cx="-5" cy="-0.5" r="1.8" fill="#8A4B1F"/><circle cx="0" cy="-0.5" r="1.8" fill="#8A4B1F"/><circle cx="5" cy="-0.5" r="1.8" fill="#8A4B1F"/></g></g>';
 function routeHTML(date) {
   const di = date.getDay(); const ds = ymd(date);
   const off = rangesOn(ds).find((r) => r.skip);
@@ -382,7 +384,7 @@ function routeHTML(date) {
       lines(st.place).map((ln, k) => '<text class="stop-name" x="' + x + '" y="' + (y + 40 + k * 15) + '" text-anchor="middle">' + esc(ln) + '</text>').join('') +
       '<text class="stop-time" x="' + x + '" y="' + (y + 55 + (lines(st.place).length - 1) * 15) + '" text-anchor="middle">' + esc(timeLabel) + '</text>' +
       (done ? '<text x="' + (x + 19) + '" y="' + (y - 13) + '" font-size="13" text-anchor="middle">✅</text>' : '') +
-      (st.note ? '<g class="note-bell"><circle cx="' + (x - 19) + '" cy="' + (y - 17) + '" r="9" fill="#E5484D" stroke="#fff" stroke-width="2"/><text x="' + (x - 19) + '" y="' + (y - 12.5) + '" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">!</text></g>' : '') + '</g>';
+      (st.note ? noteMark(x - 20, y - 19) : '') + '</g>';
   });
   // 다람쥐
   if (walk) {

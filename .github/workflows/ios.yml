@@ -2,7 +2,7 @@ name: iOS 앱 빌드
 
 on:
   push:
-    branches: [main, ios-app]
+    branches: [main]  # main과 ios-app에 같이 올리므로 확인 빌드는 main에서 한 번만
   workflow_dispatch:
     inputs:
       upload:

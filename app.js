@@ -207,8 +207,7 @@ function makeupList() {
   WEEK.forEach(([k]) => (data.homework.week[k] || []).forEach((x) => { if (x.makeup && (x.status !== 'done' || x.weekendDone)) out.push(Object.assign({}, x, { day: k, mk: true })); }));
   return out;
 }
-// 토·일: 그날 숙제 + 주중에 못 한 보충 숙제(mk)
-function hwList(day) { const own = (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); return isWE(day) ? own.concat(makeupList()) : own; }
+function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
 function stampEarned(day) { const l = hwList(day); if (isWE(day) && !l.length) return false; return l.every((x) => x.status === 'done' && (isWE(day) || !x.weekendDone)); }
 function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
 
@@ -469,7 +468,6 @@ function kidHwHTML() {
     h += '</div>';
   });
   h += '</div>';
-  if (isWE(hwDay) && list.some((x) => x.mk)) h += '<p class="hint" style="color:#4B3F8C;font-weight:700">"보충" 카드는 주중에 못 한 숙제예요. 토요일이든 일요일이든 한 번만 하면 돼요!</p>';
   return h + '<p class="hint muted">카드를 누르거나 꾹 눌러서 끌어 옮겨요</p></section>' + acornBoardHTML();
 }
 
@@ -567,10 +565,10 @@ function parentHTML() {
   } else if (seg === 'homework') {
     (data.homework.week[pDay] || []).forEach((r) => {
       const L = LV[r.level] || LV[2];
-      h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + (r.makeup ? ' · 안 하면 주말' : '') + '</span></div></div>' +
+      h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + '</span></div></div>' +
         '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button></div>';
     });
-    h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 숙제 보드의 토·일에 "보충"으로 다시 나와요. 토·일에는 그날 숙제를 따로 넣을 수도 있어요.</p>';
+    h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">요일마다 그날 할 숙제를 넣어요. 그날 숙제를 다 하면 도토리 1개!</p>';
   } else {
     const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
     const fc = famCode();
@@ -669,7 +667,7 @@ function overlaysHTML() {
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +
         '<div class="row2"><label class="f">난이도<select id="f_level">' + [1, 2, 3].map((l) => '<option value="' + l + '"' + (Number(f.level) === l ? ' selected' : '') + '>' + LV[l].label + '</option>').join('') + '</select></label>' +
         '<label class="f">걸리는 시간(분)<input id="f_minutes" type="number" inputmode="numeric" min="5" step="5" value="' + esc(f.minutes) + '"></label></div>' +
-        (isWE(f.day) ? '' : '<label class="check"><input id="f_makeup" type="checkbox"' + (f.makeup ? ' checked' : '') + '>안 하면 주말에 보충하기</label>');
+'';
     }
     h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div>' +
       (f.id ? '<button class="textdel" data-act="delForm">' + (f.kind === 'h' ? '이 숙제 지우기' : '이 일정 지우기') + '</button>' : '') + '</div></div>';
@@ -810,7 +808,7 @@ const act = {
       data.schedule.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);
     } else {
       const list = data.homework.week[f.day]; const old = list.find((x) => x.id === f.id);
-      const row = { id: f.id || 'h' + uid(), title: field('f_title') || '새 숙제', subject: field('f_subject'), level: Number(field('f_level')) || 2, minutes: Number(field('f_minutes')) || 10, status: old ? old.status : 'todo', makeup: !!field('f_makeup'), weekendDone: old ? old.weekendDone : false };
+      const row = { id: f.id || 'h' + uid(), title: field('f_title') || '새 숙제', subject: field('f_subject'), level: Number(field('f_level')) || 2, minutes: Number(field('f_minutes')) || 10, status: old ? old.status : 'todo', makeup: false, weekendDone: old ? old.weekendDone : false };
       data.homework.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);
     }
     save(); ui.form = null; render();

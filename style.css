@@ -236,3 +236,8 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 @media (max-height: 820px) { .now-icon.pic { width: 68px; height: 68px; } }
 .acorn-img { display: block; flex: none; object-fit: contain; -webkit-user-drag: none; }
 .acorn-img.off { filter: grayscale(1) brightness(1.2); opacity: .35; }
+/* 옆으로 밀어 탭 바꿀 때 (떠 있는 도토리 패널은 그대로) */
+.kpane.slide-l > :not(.acorn-row):not(.acorn-pill):not(.acorn-spacer) { animation: slide-l .26s ease-out; }
+.kpane.slide-r > :not(.acorn-row):not(.acorn-pill):not(.acorn-spacer) { animation: slide-r .26s ease-out; }
+@keyframes slide-l { from { transform: translateX(40px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes slide-r { from { transform: translateX(-40px); opacity: .3; } to { transform: none; opacity: 1; } }

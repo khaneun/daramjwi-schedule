@@ -694,7 +694,7 @@ function navHTML() {
 function render() {
   const app = document.getElementById('app');
   let main;
-  if (ui.tab === 'kid') main = kidTabsHTML() + (ui.kidTab === 'now' ? kidNowHTML() : kidHwHTML());
+  if (ui.tab === 'kid') { main = kidTabsHTML() + '<div class="kpane' + (ui.slide ? ' slide-' + ui.slide : '') + '">' + (ui.kidTab === 'now' ? kidNowHTML() : kidHwHTML()) + '</div>'; ui.slide = null; }
   else main = parentHTML();
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
@@ -841,6 +841,23 @@ document.addEventListener('pointerdown', (e) => {
   clearTimeout(secret); secret = setTimeout(() => { secret = null; ui.tab = 'parent'; ui.sel = null; render(); if (navigator.vibrate) navigator.vibrate(20); }, 2000);
 });
 ['pointerup', 'pointercancel', 'pointerleave'].forEach((t) => document.addEventListener(t, () => { clearTimeout(secret); secret = null; }));
+
+/* ---------- 아이 화면: 옆으로 밀어서 '지금 일정' ↔ '숙제 · 도토리' ---------- */
+let swipe = null;
+document.addEventListener('touchstart', (e) => {
+  if (ui.tab !== 'kid' || ui.form || ui.sel || ui.celebrate || e.touches.length !== 1) { swipe = null; return; }
+  const t = e.touches[0]; swipe = { x: t.clientX, y: t.clientY, at: Date.now() };
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  const sw = swipe; swipe = null;
+  if (!sw || drag || ui.tab !== 'kid') return;
+  const t = e.changedTouches[0]; const dx = t.clientX - sw.x; const dy = t.clientY - sw.y;
+  if (Date.now() - sw.at > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+  const to = dx < 0 ? 'hw' : 'now';
+  if (to === ui.kidTab) return;
+  suppressClick = true; setTimeout(() => { suppressClick = false; }, 350);
+  ui.tip = null; ui.slide = dx < 0 ? 'l' : 'r'; act.kidTab(to);
+}, { passive: true });
 
 /* ---------- 꾹 눌러서 카드 끌기 (아이폰 터치) ---------- */
 let press = null; let drag = null; let suppressClick = false;

@@ -208,7 +208,7 @@ function makeupList() {
   return out;
 }
 function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
-function stampEarned(day) { const l = hwList(day); if (isWE(day) && !l.length) return false; return l.every((x) => x.status === 'done' && (isWE(day) || !x.weekendDone)); }
+function stampEarned(day) { const l = hwList(day); if (isWE(day) && !l.length) return false; return l.every((x) => x.status === 'done'); }
 function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
 
 const md = (ds) => { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; };
@@ -450,7 +450,7 @@ function kidHwHTML() {
   STAMP_DAYS.forEach((k) => {
     const on = k === hwDay; const today = k === todayKey;
     const n = hwList(k).filter((x) => x.status !== 'done').length;
-    h += '<button class="day' + (on ? ' on' : '') + (today ? ' today' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span class="st-tag ' + (st[k] ? 'st-done' : 'st-left') + '">' + (st[k] ? '도토리!' : n + '개 남음') + '</span></button>';
+    h += '<button class="day' + (on ? ' on' : '') + (today ? ' today' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span class="st-tag ' + (st[k] ? 'st-done' : n ? 'st-left' : 'st-none') + '">' + (st[k] ? '도토리!' : n ? n + '개 남음' : '숙제 없음') + '</span></button>';
   });
   h += '</div><div class="board" style="grid-template-columns:' + 'minmax(0,1fr) minmax(0,1fr)' + '">';
   COLS.forEach(([k, label, bg, fg]) => {

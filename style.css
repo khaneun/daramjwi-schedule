@@ -37,6 +37,7 @@ input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
 .st-tag { font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 5px; border-radius: 999px; white-space: nowrap; }
 .st-left { background: #FFF1E0; color: #A24B00; border: 1.5px dashed #E8892B; }
 .st-done { background: #E3F4EA; color: #1F6B40; border: 1.5px solid #2E8B57; }
+.st-none { background: #F3EFEA; color: #8A7E73; border: 1.5px solid #DDD5CB; }
 .day.today::after { content: '오늘'; position: absolute; top: -7px; right: -2px; font-size: 10px; font-weight: 700; color: #fff; background: #C2410C; border-radius: 999px; padding: 2px 5px; }
 .day.on { background: #8A4B1F; border-color: #8A4B1F; color: #fff; }
 .board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

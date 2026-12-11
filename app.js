@@ -18,9 +18,9 @@ const LV = {
   2: { label: '중', bg: '#FFF1C2', fg: '#6E5200' },
   3: { label: '상', bg: '#FDE4E1', fg: '#A12A1C' }
 };
-const COLS = [['todo', '할 일', '#EDE6DC', '#5A4A3E'], ['done', '다 했어요', '#E3F4EA', '#1F6B40'], ['hold', '잠깐 멈춤', '#ECE8F6', '#4B3F8C']];
-const ST = { todo: '할 일', done: '다 했어요', hold: '잠깐 멈춤' };
-const MOVE_LABEL = { todo: '할 일로 옮기기', done: '다 했어요!', hold: '잠깐 멈추기' };
+const COLS = [['todo', '할 일', '#EDE6DC', '#5A4A3E'], ['done', '다 했어요', '#E3F4EA', '#1F6B40']];
+const ST = { todo: '할 일', done: '다 했어요' }; // 예전 '잠깐 멈춤'은 '할 일'로 돌아가요
+const MOVE_LABEL = { todo: '할 일로 옮기기', done: '다 했어요!' };
 const CARD_COLORS = [
   { bg: '#DDF1FB', fg: '#0B5A7A' }, { bg: '#ECE6FA', fg: '#4B3A8C' }, { bg: '#FFE6DA', fg: '#8F3A12' },
   { bg: '#FFF3C4', fg: '#6E5200' }, { bg: '#FCE4EE', fg: '#8A1F4C' }
@@ -97,6 +97,10 @@ const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, 
 const mondayOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return ymd(m); };
 const emptyWeek = () => ({ mon: [], tue: [], wed: [], thu: [], fri: [] });
 
+const ALARM_OPTS = [['', '없음'], ['0', '시작할 때'], ['5', '5분 전'], ['10', '10분 전'], ['15', '15분 전'], ['20', '20분 전'], ['30', '30분 전'], ['60', '1시간 전']];
+const alarmVal = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) || Number(v) < 0 ? null : Math.min(180, Math.round(Number(v))));
+const alarmText = (v) => (v == null ? '' : '⏰ ' + (v === 0 ? '시작할 때' : v >= 60 && v % 60 === 0 ? (v / 60) + '시간 전' : v + '분 전'));
+const alarmSel = (v) => '<label class="f">미리 알림<select id="f_alarm">' + ALARM_OPTS.map(([k, l]) => '<option value="' + k + '"' + (String(v == null ? '' : v) === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
 function emptyData() {
   return { schedule: { version: 1, week: emptyWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
 }
@@ -105,7 +109,7 @@ function normalize(d) {
   const sw = (d.schedule && d.schedule.week) || {};
   const hw = (d.homework && d.homework.week) || {};
   WEEK.forEach(([k]) => {
-    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: x.icon || '', memo: x.memo || '', bring: x.bring || '', notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
+    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: x.icon || '', memo: x.memo || '', bring: x.bring || '', alarm: alarmVal(x.alarm), notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
     out.schedule.week[k].forEach((it) => { // 예전 '준비물' 칸은 매주 메모로 옮겨요
       if (it.bring) { const t = '준비물: ' + it.bring; if (!it.notes.some((n) => n.text === t)) it.notes.push({ id: 'n' + uid(), date: '', text: t }); it.bring = ''; }
     });
@@ -114,7 +118,7 @@ function normalize(d) {
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
   if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
-  if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false }));
+  if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false, alarm: alarmVal(e.alarm) }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
   return out;
@@ -126,6 +130,7 @@ function load() {
 function save(fromRemote) {
   localStorage.setItem(STORE_KEY, JSON.stringify(data));
   if (!fromRemote) { localStorage.setItem(SYNC_AT_KEY, String(Date.now())); schedulePush(); }
+  alarmSyncSoon();
 }
 
 /* ---------- 가족 연동 (Firebase Realtime Database, REST) ----------
@@ -451,9 +456,9 @@ function kidHwHTML() {
     const n = hwList(k).filter((x) => x.status !== 'done').length;
     h += '<button class="day' + (on ? ' on' : '') + (today ? ' today' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span class="st-tag ' + (st[k] ? 'st-done' : 'st-left') + '">' + (st[k] ? '도토리!' : n + '개 남음') + '</span></button>';
   });
-  h += '</div><div class="board" style="grid-template-columns:' + (list.some((x) => x.status === 'hold') ? 'repeat(3,minmax(0,1fr))' : 'minmax(0,1fr) minmax(0,1fr) 56px') + '">';
+  h += '</div><div class="board" style="grid-template-columns:' + 'minmax(0,1fr) minmax(0,1fr)' + '">';
   COLS.forEach(([k, label, bg, fg]) => {
-    const cards = list.filter((x) => x.status === k); const slim = k === 'hold' && !cards.length;
+    const cards = list.filter((x) => x.status === k); const slim = false;
     h += '<div class="col' + (slim ? ' slim' : '') + '" data-col="' + k + '" style="background:' + bg + '"><div class="col-head" style="color:' + fg + '"><span>' + label + '</span><span>' + (slim ? '' : cards.length) + '</span></div>';
     cards.forEach((x) => {
       const L = LV[x.level] || LV[2]; const hgt = Math.round(52 + Math.min(x.minutes, 60) * 0.9);
@@ -476,6 +481,59 @@ function gateHTML() {
     '<input id="pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" aria-label="비밀번호">' +
     '<button class="btn primary" style="width:200px" data-act="unlock">열기</button>' + (kidMode() ? '<button class="btn ghostbtn" style="width:200px" data-act="toKid">아이 화면으로</button>' : '') + '</div>';
 }
+/* ---------- 나가기 미리 알림 ----------
+   일정마다 "몇 분 전"을 정해 두면, 알림을 켠 폰(아이폰 앱)에서 울려요. 앞으로 7일 치를 미리 맞춰 두고, 일정이 바뀌거나 앱을 열 때 다시 맞춰요. */
+const ALARM_ON_KEY = 'daramjwi-alarm-on';
+const ALARM_SIG_KEY = 'daramjwi-alarm-sig';
+const alarmOn = () => localStorage.getItem(ALARM_ON_KEY) === '1';
+const nativeAlarm = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
+const alarmState = { mode: '', auth: '', count: 0, busy: false };
+function upcomingAlarms(from, days) {
+  const out = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    const di = d.getDay(); const ds = ymd(d); const weekend = di === 0 || di === 6;
+    const off = rangesOn(ds).some((r) => r.skip);
+    const items = (weekend || off ? [] : sortedItems(KEYS[di]).map((x) => ({ id: x.id, start: x.start, place: x.type === 'home' ? '집' : x.place, alarm: x.alarm })))
+      .concat(data.events.filter((e) => e.kind === 'time' && e.date === ds).map((e) => ({ id: e.id, start: e.start, place: e.title, alarm: e.alarm })));
+    items.forEach((x) => {
+      if (x.alarm == null) return;
+      const m = toMin(x.start) - x.alarm;
+      const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m);
+      if (at <= from) return;
+      out.push({ id: x.id + '-' + ds, at: at.getTime(), title: x.alarm === 0 ? x.place + ' 시간이에요!' : x.place + ' ' + alarmText(x.alarm).slice(2) + '! 나갈 준비해요' });
+    });
+  }
+  return out.sort((a, b) => a.at - b.at);
+}
+let alarmTimer = null;
+function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(false), 1500); }
+async function alarmSync(force) {
+  if (!nativeAlarm() || alarmState.busy) return;
+  const items = alarmOn() ? upcomingAlarms(new Date(), 7) : [];
+  const sig = JSON.stringify(items.map((x) => [x.at, x.title]));
+  if (!force && sig === localStorage.getItem(ALARM_SIG_KEY)) return;
+  alarmState.busy = true;
+  try {
+    const r = await window.Capacitor.nativePromise('LeaveAlarm', 'sync', { items });
+    Object.assign(alarmState, { mode: r.mode, auth: r.auth, count: r.count || 0 });
+    localStorage.setItem(ALARM_SIG_KEY, r.auth === 'denied' ? '' : sig);
+  } catch (e) { alarmState.auth = 'error'; }
+  alarmState.busy = false;
+  if (ui.tab === 'parent' && ui.pSeg === 'settings' && !ui.form) render();
+}
+function alarmBoxHTML() {
+  const on = alarmOn(); const next = upcomingAlarms(new Date(), 7);
+  let st;
+  if (!nativeAlarm()) st = '알림은 아이폰 앱에서만 울려요.';
+  else if (!on) st = '이 폰에서는 알림이 꺼져 있어요.';
+  else if (alarmState.auth === 'denied') st = '알림 권한이 꺼져 있어요. 아이폰 설정 > 다람쥐스케줄에서 ' + (alarmState.mode === 'alarm' ? '알람' : '알림') + '을 허용해 주세요.';
+  else if (!next.length) st = '앞으로 7일 동안 미리 알림이 있는 일정이 없어요. 스케줄에서 일정을 눌러 "미리 알림"을 골라 주세요.';
+  else { const n = next[0]; const d = new Date(n.at); st = '앞으로 7일 동안 ' + next.length + '개를 맞춰 두었어요. 다음 알림: ' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ') ' + clock(d) + ' · ' + n.title; }
+  return '<div class="box"><h3>나가기 미리 알림</h3><p>스케줄의 일정마다 "미리 알림"을 정하면, 알림을 켠 폰에서 그 시간에 울려요. 아이 폰에서 켜 두세요. iOS 26 이상은 무음 모드에서도 울리는 알람으로, 그보다 낮으면 일반 알림으로 와요.</p>' +
+    '<label class="check"><input id="alarmChk" type="checkbox"' + (on ? ' checked' : '') + '>이 폰에서 알림 울리기</label><p class="muted" style="font-size:14px;margin:6px 0 0">' + esc(st) + '</p></div>';
+}
+
 function parentHTML() {
   if (!ui.unlocked) return gateHTML();
   const pDay = ui.pDay || 'mon'; const seg = ui.pSeg;
@@ -491,7 +549,7 @@ function parentHTML() {
   if (seg === 'schedule') {
     sortedItems(pDay).forEach((r) => {
       const T = TYPE[r.type];
-      h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc(r.memo || '') + '</div></div>' +
+      h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, alarmText(r.alarm)].filter(Boolean).join(' · ')) + '</div></div>' +
         '<button class="mini' + ((r.notes || []).length ? ' has-memo' : '') + '" data-act="memoS" data-v="' + r.id + '">메모' + ((r.notes || []).length ? ' ' + r.notes.length : '') + '</button><button class="mini" data-act="editS" data-v="' + r.id + '">수정</button></div>';
     });
     h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
@@ -502,7 +560,7 @@ function parentHTML() {
     evs.forEach((e) => {
       const past = (e.kind === 'range' ? e.to : e.date) < today;
       const when = e.kind === 'range' ? md(e.from) + ' ~ ' + md(e.to) : md(e.date) + ' ' + ampm(e.start) + ' ~ ' + ampm(e.end);
-      h += '<div class="item"' + (past ? ' style="opacity:.5"' : '') + '><div class="body"><div class="name">' + esc(e.icon || '📅') + ' ' + esc(e.title) + ' <span class="tag" style="background:' + TYPE.event.bg + ';color:' + TYPE.event.fg + '">' + (e.kind === 'range' ? '기간' : '시간') + '</span></div><div class="desc">' + esc([when, e.kind === 'range' && e.skip ? '평소 일정 쉬어요' : '', e.memo].filter(Boolean).join(' · ')) + '</div></div>' +
+      h += '<div class="item"' + (past ? ' style="opacity:.5"' : '') + '><div class="body"><div class="name">' + esc(e.icon || '📅') + ' ' + esc(e.title) + ' <span class="tag" style="background:' + TYPE.event.bg + ';color:' + TYPE.event.fg + '">' + (e.kind === 'range' ? '기간' : '시간') + '</span></div><div class="desc">' + esc([when, e.kind === 'range' && e.skip ? '평소 일정 쉬어요' : '', e.memo, e.kind === 'range' ? '' : alarmText(e.alarm)].filter(Boolean).join(' · ')) + '</div></div>' +
         '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button></div>';
     });
     h += '<div class="row2"><button class="btn dashed" data-act="addE" data-v="time">+ 날짜·시간 일정</button><button class="btn dashed" data-act="addE" data-v="range">+ 기간 일정</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">날짜·시간 일정은 병원처럼 그날 정해진 시간에, 기간 일정은 휴가처럼 며칠 동안 보여요. 기간 일정에서 "평소 일정 쉬기"를 켜면 그동안 학교·학원 일정이 나오지 않아요.</p>';
@@ -525,6 +583,7 @@ function parentHTML() {
         '<div class="row2" style="margin-top:8px"><input id="famCodeIn" type="text" autocapitalize="characters" autocomplete="off" placeholder="가족 코드 넣기" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px;min-width:0;flex:1"><button class="btn" data-act="syncJoin">연결</button></div>') + '</div>';
     h += '<div class="box"><h3>아이 폰 모드</h3><p>아이 폰에서 켜 두면 아래 "아이 · 부모" 버튼이 사라져요. 부모 탭은 아이 화면 위쪽 날짜를 2초 동안 꾹 누르면 열려요.</p>' +
       '<label class="check"><input id="kidModeChk" type="checkbox"' + (kidMode() ? ' checked' : '') + '>이 폰은 아이 폰이에요</label></div>';
+    h += alarmBoxHTML();
     h += '<div class="box"><h3>날씨 지역</h3><p>아이 화면 위쪽 날씨를 어느 지역으로 보여줄지 골라요.</p><select id="placeSel" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 10px;background:#fff;font-size:18px">' + Object.keys(PLACES).map((k) => '<option' + (data.settings.place === k ? ' selected' : '') + '>' + esc(k) + '</option>').join('') + '</select></div>';
     h += '<div class="box"><h3>새 주는 자동으로 시작돼요</h3><p>매주 월요일이 되면 모든 숙제를 다시 "할 일"로 돌려요. 숙제 내용은 그대로 남아요. 도토리는 한 달 동안 모이고, 5개마다 큰 도토리 1개가 돼요. 다음 달 1일에 새로 모아요. 이번 달 도토리는 지금 ' + monthAcorns(new Date()) + '개예요.</p></div>';
     h += '<div class="box"><h3>파일로 저장 · 가져오기</h3><p>일정과 숙제를 파일 하나로 저장하거나, 저장해 둔 파일을 가져와요. 다른 휴대폰으로 옮길 때도 써요.</p>' +
@@ -599,11 +658,12 @@ function overlaysHTML() {
         '<label class="check"><input id="f_skip" type="checkbox"' + (f.skip ? ' checked' : '') + '>이 기간엔 평소 학교·학원 일정 쉬기</label>';
       else h += '<label class="f">날짜<input id="f_date" type="date" value="' + esc(f.date) + '"></label><div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>';
       h += '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="' + (f.type === 'range' ? '🌴' : '🏥') + '"></label><label class="f">메모<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 엄마랑 같이 가요"></label></div>';
+      if (f.type !== 'range') h += alarmSel(f.alarm);
     } else if (f.kind === 's') {
       h += '<div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>' +
         '<label class="f">종류<select id="f_type">' + ['school', 'academy', 'home'].map((t) => '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + TYPE[t].label + '</option>').join('') + '</select></label>' +
         '<label class="f">장소 (집이면 비워도 돼요)<input id="f_place" type="text" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
-        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="📐"></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>';
+        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="📐"></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm);
     } else {
       h += '<label class="f">숙제 이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="예: 연산 2장"></label>' +
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +
@@ -640,6 +700,7 @@ function render() {
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
   const km = document.getElementById('kidModeChk'); if (km) km.addEventListener('change', () => act.setKidMode(km.checked));
+  const ak = document.getElementById('alarmChk'); if (ak) ak.addEventListener('change', () => act.setAlarmOn(ak.checked));
   document.body.classList.toggle('kidmode', kidMode());
   const ps = document.getElementById('placeSel'); if (ps) ps.addEventListener('change', () => act.setPlace());
   if (imp) imp.addEventListener('change', () => { const f = imp.files && imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(f); });
@@ -674,7 +735,7 @@ const act = {
   lock: () => { ui.unlocked = false; ui.tab = 'kid'; render(); },
   pSeg: (v) => { ui.pSeg = v; render(); },
   pDay: (v) => { ui.pDay = v; render(); },
-  addS: () => { ui.form = { kind: 's', day: ui.pDay || 'mon', id: null, start: '15:00', end: '16:00', type: 'academy', place: '', icon: '', memo: '', bring: '' }; render(); },
+  addS: () => { ui.form = { kind: 's', day: ui.pDay || 'mon', id: null, start: '15:00', end: '16:00', type: 'academy', place: '', icon: '', memo: '', bring: '', alarm: null }; render(); },
   editS: (v) => { const d = ui.pDay || 'mon'; const r = data.schedule.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 's', day: d }, r); render(); } },
   addH: () => { ui.form = { kind: 'h', day: ui.pDay || 'mon', id: null, title: '', subject: '', level: 2, minutes: 20, makeup: false }; render(); },
   editH: (v) => { const d = ui.pDay || 'mon'; const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
@@ -708,6 +769,7 @@ const act = {
     else data.homework.week[f.day] = data.homework.week[f.day].filter((x) => x.id !== f.id);
     save(); ui.form = null; render();
   },
+  setAlarmOn: (on) => { if (on) localStorage.setItem(ALARM_ON_KEY, '1'); else localStorage.removeItem(ALARM_ON_KEY); alarmSync(true).then(() => { toast(on ? (alarmState.count ? '알림 ' + alarmState.count + '개를 맞췄어요' : '알림을 켰어요') : '이 폰의 알림을 껐어요'); }); },
   setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
   toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },
   acornFold: (v) => { if (v === '1') localStorage.setItem(ACORNFOLD_KEY, '1'); else localStorage.removeItem(ACORNFOLD_KEY); render(); },
@@ -728,7 +790,7 @@ const act = {
   saveForm: () => {
     const f = ui.form; if (!f) return;
     if (f.kind === 'e') {
-      const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title') || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: field('f_icon'), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true };
+      const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title') || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: field('f_icon'), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true, alarm: f.type === 'range' ? null : alarmVal(field('f_alarm')) };
       if (f.type === 'range') {
         row.from = field('f_from'); row.to = field('f_to') || row.from; row.skip = !!field('f_skip');
         if (!row.from) { toast('시작 날짜를 골라 주세요'); return; }
@@ -741,7 +803,7 @@ const act = {
       data.events = f.id ? data.events.map((x) => (x.id === f.id ? row : x)) : data.events.concat([row]);
     } else if (f.kind === 's') {
       const type = field('f_type') || 'academy';
-      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: '', notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
+      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: '', alarm: alarmVal(field('f_alarm')), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
       if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
       const list = data.schedule.week[f.day];
       data.schedule.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);
@@ -826,6 +888,7 @@ if (!localStorage.getItem(STORE_KEY)) {
 setInterval(() => { if (famCode() && !document.hidden) pullAndRender(); }, 15000);
 setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 60000);
 loadWeather();
+alarmSync(false);
 setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); loadWeather(); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); loadWeather(); alarmSync(false); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

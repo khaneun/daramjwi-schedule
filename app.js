@@ -208,7 +208,8 @@ function makeupList() {
   return out;
 }
 function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
-function stampEarned(day) { const l = hwList(day); if (isWE(day) && !l.length) return false; return l.every((x) => x.status === 'done'); }
+// 숙제가 있고 다 한 날만 도토리. 숙제가 없는 날은 도토리 없음
+function stampEarned(day) { const l = hwList(day); return l.length > 0 && l.every((x) => x.status === 'done'); }
 function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
 
 const md = (ds) => { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; };

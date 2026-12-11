@@ -94,6 +94,9 @@ const short = (t) => { const m = toMin(t); return Math.floor(m / 60) + ':' + Str
 const span = (a, b, sep) => short(a) + (sep || ' ~ ') + short(b);
 const clock24 = (d) => d.getHours() + ':' + String(d.getMinutes()).padStart(2, '0');
 const clock = (d) => { const h = d.getHours(); const hh = h % 12 || 12; return (h < 12 ? '오전 ' : '오후 ') + hh + ':' + String(d.getMinutes()).padStart(2, '0'); };
+const graphemes = (t) => { t = String(t || ''); try { return Array.from(new Intl.Segmenter('ko', { granularity: 'grapheme' }).segment(t), (x) => x.segment); } catch (e) { return Array.from(t); } };
+const oneIcon = (t) => graphemes(String(t || '').trim()).slice(0, 1).join(''); // 아이콘은 1개만
+const PLACE_MAX = 15;
 const uid = () => Math.random().toString(36).slice(2, 9);
 const ymd = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const mondayOf = (d) => { const m = new Date(d); m.setDate(m.getDate() - ((m.getDay() + 6) % 7)); return ymd(m); };
@@ -112,7 +115,7 @@ function normalize(d) {
   const sw = (d.schedule && d.schedule.week) || {};
   const hw = (d.homework && d.homework.week) || {};
   SWEEK.forEach(([k]) => {
-    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: x.icon || '', memo: x.memo || '', bring: x.bring || '', alarm: alarmVal(x.alarm), notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
+    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: oneIcon(x.icon), memo: x.memo || '', bring: x.bring || '', alarm: alarmVal(x.alarm), notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
     out.schedule.week[k].forEach((it) => { // 예전 '준비물' 칸은 매주 메모로 옮겨요
       if (it.bring) { const t = '준비물: ' + it.bring; if (!it.notes.some((n) => n.text === t)) it.notes.push({ id: 'n' + uid(), date: '', text: t }); it.bring = ''; }
     });
@@ -121,7 +124,7 @@ function normalize(d) {
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
   if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
-  if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: e.icon || '', memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false, alarm: alarmVal(e.alarm) }));
+  if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: oneIcon(e.icon), memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false, alarm: alarmVal(e.alarm) }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
   return out;
@@ -652,7 +655,7 @@ function overlaysHTML() {
     const f = ui.form; const dn = DAYNAME[f.day];
     h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + (f.kind === 'e' ? (f.type === 'range' ? '기간 일정' : '날짜·시간 일정') : dn + '요일 ' + (f.kind === 's' ? '일정' : '숙제')) + ' ' + (f.id ? '수정' : '추가') + '</h2>';
     if (f.kind === 'e') {
-      h += '<label class="f">이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="' + (f.type === 'range' ? '예: 가족 여행' : '예: 치과') + '"></label>';
+      h += '<label class="f">이름<input id="f_title" type="text" maxlength="15" value="' + esc(f.title) + '" placeholder="' + (f.type === 'range' ? '예: 가족 여행' : '예: 치과') + '"></label>';
       if (f.type === 'range') h += '<div class="row2"><label class="f">시작 날짜<input id="f_from" type="date" value="' + esc(f.from) + '"></label><label class="f">끝 날짜<input id="f_to" type="date" value="' + esc(f.to) + '"></label></div>' +
         '<label class="check"><input id="f_skip" type="checkbox"' + (f.skip ? ' checked' : '') + '>이 기간엔 평소 학교·학원 일정 쉬기</label>';
       else h += '<label class="f">날짜<input id="f_date" type="date" value="' + esc(f.date) + '"></label><div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>';
@@ -661,7 +664,7 @@ function overlaysHTML() {
     } else if (f.kind === 's') {
       h += '<div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>' +
         '<label class="f">종류<select id="f_type">' + ['school', 'academy', 'home'].map((t) => '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + TYPE[t].label + '</option>').join('') + '</select></label>' +
-        '<label class="f">장소 (집이면 비워도 돼요)<input id="f_place" type="text" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
+        '<label class="f">장소 (15자까지, 집이면 비워도 돼요)<input id="f_place" type="text" maxlength="15" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
         '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder=""></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm);
     } else {
       h += '<label class="f">숙제 이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="예: 연산 2장"></label>' +
@@ -699,6 +702,7 @@ function render() {
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
   const km = document.getElementById('kidModeChk'); if (km) km.addEventListener('change', () => act.setKidMode(km.checked));
+  const fi = document.getElementById('f_icon'); if (fi) fi.addEventListener('input', () => { if (fi.isComposing) return; const g = graphemes(fi.value.trim()); if (g.length > 1) fi.value = g[g.length - 1]; });
   const ak = document.getElementById('alarmChk'); if (ak) ak.addEventListener('change', () => act.setAlarmOn(ak.checked));
   document.body.classList.toggle('kidmode', kidMode());
   const ps = document.getElementById('placeSel'); if (ps) ps.addEventListener('change', () => act.setPlace());
@@ -790,7 +794,7 @@ const act = {
   saveForm: () => {
     const f = ui.form; if (!f) return;
     if (f.kind === 'e') {
-      const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title') || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: field('f_icon'), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true, alarm: f.type === 'range' ? null : alarmVal(field('f_alarm')) };
+      const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title').slice(0, PLACE_MAX) || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: oneIcon(field('f_icon')), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true, alarm: f.type === 'range' ? null : alarmVal(field('f_alarm')) };
       if (f.type === 'range') {
         row.from = field('f_from'); row.to = field('f_to') || row.from; row.skip = !!field('f_skip');
         if (!row.from) { toast('시작 날짜를 골라 주세요'); return; }
@@ -803,7 +807,7 @@ const act = {
       data.events = f.id ? data.events.map((x) => (x.id === f.id ? row : x)) : data.events.concat([row]);
     } else if (f.kind === 's') {
       const type = field('f_type') || 'academy';
-      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place') || '학원'), icon: field('f_icon'), memo: field('f_memo'), bring: '', alarm: alarmVal(field('f_alarm')), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
+      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place').slice(0, PLACE_MAX) || '학원'), icon: oneIcon(field('f_icon')), memo: field('f_memo'), bring: '', alarm: alarmVal(field('f_alarm')), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
       if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
       const list = data.schedule.week[f.day];
       data.schedule.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);

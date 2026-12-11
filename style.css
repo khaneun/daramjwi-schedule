@@ -233,3 +233,5 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .now-icon.pic { width: 76px; height: 76px; padding: 4px; overflow: hidden; }
 .now-icon.pic img { width: 100%; height: 100%; object-fit: contain; }
 @media (max-height: 820px) { .now-icon.pic { width: 68px; height: 68px; } }
+.acorn-img { display: block; flex: none; object-fit: contain; -webkit-user-drag: none; }
+.acorn-img.off { filter: grayscale(1) brightness(1.2); opacity: .35; }

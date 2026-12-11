@@ -242,12 +242,7 @@ function nowStatus(date) {
 
 /* ---------- 그림 ---------- */
 function acornSVG(size, filled) {
-  const nut = filled ? '#C98A4B' : 'none'; const cap = filled ? '#8A4B1F' : 'none'; const line = filled ? '#6E3A16' : '#9C8B7A';
-  return '<svg width="' + size + '" height="' + size + '" viewBox="-16 -24 32 48" aria-hidden="true">' +
-    '<path d="M-11 -2 C-11 12 -5 20 0 22 C5 20 11 12 11 -2 Z" fill="' + nut + '" stroke="' + (filled ? 'none' : line) + '" stroke-width="1.6" stroke-dasharray="' + (filled ? '' : '3 3') + '"/>' +
-    (filled ? '<path d="M-4 4 C-4 11 -2 15 0 16" stroke="#E2B47E" stroke-width="2" fill="none" stroke-linecap="round"/>' : '') +
-    '<path d="M-14 -1 C-14 -10 -7 -14 0 -14 C7 -14 14 -10 14 -1 C14 1 12 2 10 2 L-10 2 C-12 2 -14 1 -14 -1 Z" fill="' + cap + '" stroke="' + (filled ? 'none' : line) + '" stroke-width="1.6" stroke-dasharray="' + (filled ? '' : '3 3') + '"/>' +
-    '<path d="M0 -14 C0 -18 2 -20 4 -21" stroke="' + line + '" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+  return '<img class="acorn-img' + (filled ? '' : ' off') + '" src="acorn.png" width="' + size + '" height="' + size + '" alt="" draggable="false">';
 }
 /* 다람쥐 기분: 숙제 진행에 따라 모습이 바뀌어요 */
 const MOODS = {

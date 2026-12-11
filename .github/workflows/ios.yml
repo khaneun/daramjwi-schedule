@@ -19,7 +19,6 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      DEFAULT_DATA_JSON: ${{ secrets.DEFAULT_DATA_JSON }}
     steps:
       - uses: actions/checkout@v4
 

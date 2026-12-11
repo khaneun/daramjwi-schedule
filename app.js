@@ -28,6 +28,9 @@ const CARD_COLORS = [
 const HOME_GAP = 15;
 const STORE_KEY = 'daramjwi-data-v1';
 const PIN_KEY = 'daramjwi-pin';
+// 기본 비밀번호는 0000. 예전(기본 0903) 버전을 쓰던 기기는 그대로 0903을 유지해요.
+const DEFAULT_PIN = '0000';
+try { if (localStorage.getItem('daramjwi-data-v1') && !localStorage.getItem(PIN_KEY)) localStorage.setItem(PIN_KEY, '0903'); } catch (e) { /* 무시 */ }
 const STAMP_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'weekend'];
 
 /* 날씨 지역 (Open-Meteo, 키 없이 무료) */
@@ -624,7 +627,7 @@ const act = {
   closeSel: () => { ui.sel = null; render(); },
   closeCele: () => { ui.celebrate = null; render(); },
   move: (v) => { const [day, id, w, k] = v.split('|'); move(day, id, k, w === 'w'); },
-  unlock: () => { const el = document.getElementById('pin'); const pin = localStorage.getItem(PIN_KEY) || '0903'; if (el && el.value === pin) { ui.unlocked = true; render(); } else if (el && el.value.length === 4) { el.value = ''; toast('비밀번호가 달라요'); } },
+  unlock: () => { const el = document.getElementById('pin'); const pin = localStorage.getItem(PIN_KEY) || DEFAULT_PIN; if (el && el.value === pin) { ui.unlocked = true; render(); } else if (el && el.value.length === 4) { el.value = ''; toast('비밀번호가 달라요'); } },
   lock: () => { ui.unlocked = false; ui.tab = 'kid'; render(); },
   pSeg: (v) => { ui.pSeg = v; render(); },
   pDay: (v) => { ui.pDay = v; render(); },

@@ -6,6 +6,6 @@
   "supportUrl": "https://github.com/khaneun/daramjwi-schedule/issues",
   "privacyPolicyUrl": "https://khaneun.github.io/daramjwi-schedule/privacy.html",
   "copyright": "2026 한기훈",
-  "reviewNotes": "This is a daily schedule and homework app for a child. No account is needed. The parent tab (lock icon at the bottom) is protected by a PIN so the child cannot change settings. Review PIN: 0903. In the parent tab you can edit the weekly schedule, homework, extra events and memos. Family sync is optional and uses a random 16-character family code (Settings in the parent tab).",
+  "reviewNotes": "This is a daily schedule and homework app for a child. No account is needed. The parent tab (lock icon at the bottom) is protected by a PIN so the child cannot change settings. Review PIN: 0000. In the parent tab you can edit the weekly schedule, homework, extra events and memos. Family sync is optional and uses a random 16-character family code (Settings in the parent tab).",
   "screenshots": ["1-now.png", "2-memo.png", "3-homework.png", "4-parent.png"]
 }

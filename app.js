@@ -32,7 +32,8 @@ const PIN_KEY = 'daramjwi-pin';
 // 기본 비밀번호는 0000. 예전(기본 0903) 버전을 쓰던 기기는 그대로 0903을 유지해요.
 const DEFAULT_PIN = '0000';
 try { if (localStorage.getItem('daramjwi-data-v1') && !localStorage.getItem(PIN_KEY)) localStorage.setItem(PIN_KEY, '0903'); } catch (e) { /* 무시 */ }
-const STAMP_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'weekend'];
+const STAMP_DAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const isWE = (k) => k === 'sat' || k === 'sun';
 
 /* 날씨 지역 (Open-Meteo, 키 없이 무료) */
 const PLACES = {
@@ -104,7 +105,7 @@ const alarmVal = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ||
 const alarmText = (v) => (v == null ? '' : '⏰ ' + (v === 0 ? '시작할 때' : v >= 60 && v % 60 === 0 ? (v / 60) + '시간 전' : v + '분 전'));
 const alarmSel = (v) => '<label class="f">미리 알림<select id="f_alarm">' + ALARM_OPTS.map(([k, l]) => '<option value="' + k + '"' + (String(v == null ? '' : v) === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
 function emptyData() {
-  return { schedule: { version: 1, week: emptySWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptyWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
+  return { schedule: { version: 1, week: emptySWeek() }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
 }
 function normalize(d) {
   const out = emptyData(); const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
@@ -115,7 +116,7 @@ function normalize(d) {
     out.schedule.week[k].forEach((it) => { // 예전 '준비물' 칸은 매주 메모로 옮겨요
       if (it.bring) { const t = '준비물: ' + it.bring; if (!it.notes.some((n) => n.text === t)) it.notes.push({ id: 'n' + uid(), date: '', text: t }); it.bring = ''; }
     });
-    if (k !== 'sat' && k !== 'sun') out.homework.week[k] = (hw[k] || []).map((x) => ({ id: x.id || 'h' + uid(), title: x.title || '숙제', subject: x.subject || '', level: [1, 2, 3].includes(Number(x.level)) ? Number(x.level) : 2, minutes: Number(x.minutes) || 10, status: ST[x.status] ? x.status : 'todo', makeup: !!x.makeup, weekendDone: !!x.weekendDone }));
+    out.homework.week[k] = (hw[k] || []).map((x) => ({ id: x.id || 'h' + uid(), title: x.title || '숙제', subject: x.subject || '', level: [1, 2, 3].includes(Number(x.level)) ? Number(x.level) : 2, minutes: Number(x.minutes) || 10, status: ST[x.status] ? x.status : 'todo', makeup: !!x.makeup, weekendDone: !!x.weekendDone }));
   });
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
@@ -177,7 +178,7 @@ async function pullAndRender() { if (await pull()) { rollWeek(); if (idle()) ren
 let data = load();
 
 /* 매주 월요일이 되면 자동으로 새 주 시작: 지난주 도토리를 모은 도토리에 더하고 숙제를 다시 "할 일"로 */
-// 도장 날짜: 월~금은 그 요일, 주말은 그 주 토요일
+// 도장 날짜: 그 주의 그 요일
 function stampDate(k) { const i = STAMP_DAYS.indexOf(k); const [y, m, dd] = data.homework.weekOf.split('-').map(Number); return ymd(new Date(y, m - 1, dd + i)); }
 // 이번 달 도토리 수 = 지난주들에 받은 것 + 이번 주에 받은 것 (날짜가 이번 달인 것만)
 function monthAcorns(date) {
@@ -192,7 +193,7 @@ function rollWeek() {
   data.acorns.pastTotal += earned.length;
   const keepFrom = ymd(new Date(new Date().getFullYear() - 1, new Date().getMonth(), 1));
   data.acorns.log = data.acorns.log.concat(earned.map(stampDate)).filter((x) => x >= keepFrom);
-  WEEK.forEach(([k]) => { data.homework.week[k] = (data.homework.week[k] || []).map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
+  SWEEK.forEach(([k]) => { data.homework.week[k] = (data.homework.week[k] || []).map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
   data.homework.weekOf = thisMon;
   save();
   return true;
@@ -203,11 +204,12 @@ const ui = { tab: 'kid', kidTab: 'now', hwDay: null, sel: null, pSeg: 'schedule'
 function sortedItems(k) { return (data.schedule.week[k] || []).slice().sort((a, b) => toMin(a.start) - toMin(b.start)); }
 function makeupList() {
   const out = [];
-  WEEK.forEach(([k]) => (data.homework.week[k] || []).forEach((x) => { if (x.makeup && (x.status !== 'done' || x.weekendDone)) out.push(Object.assign({}, x, { day: k })); }));
+  WEEK.forEach(([k]) => (data.homework.week[k] || []).forEach((x) => { if (x.makeup && (x.status !== 'done' || x.weekendDone)) out.push(Object.assign({}, x, { day: k, mk: true })); }));
   return out;
 }
-function hwList(day) { return day === 'weekend' ? makeupList() : (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
-function stampEarned(day) { return hwList(day).every((x) => x.status === 'done' && (day === 'weekend' || !x.weekendDone)); }
+// 토·일: 그날 숙제 + 주중에 못 한 보충 숙제(mk)
+function hwList(day) { const own = (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); return isWE(day) ? own.concat(makeupList()) : own; }
+function stampEarned(day) { const l = hwList(day); if (isWE(day) && !l.length) return false; return l.every((x) => x.status === 'done' && (isWE(day) || !x.weekendDone)); }
 function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
 
 const md = (ds) => { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; };
@@ -258,9 +260,9 @@ const MOODS = {
 };
 const POKES = [['spin', '빙글빙글~'], ['jump', '깜짝이야!'], ['shake', '간지러워~'], ['jump', '도토리 줄래?'], ['spin', '헤헤!']];
 function squirrelMood(now) {
-  const di = now.getDay(); const day = di === 0 || di === 6 ? 'weekend' : KEYS[di];
+  const day = KEYS[now.getDay()];
   const list = hwList(day); const total = list.length;
-  const done = list.filter((x) => x.status === 'done' && (day !== 'weekend' || x.weekendDone)).length;
+  const done = list.filter((x) => x.status === 'done').length;
   if (!total) return 'rest';
   if (stampEarned(day)) return 'cheer';
   if (now.getHours() >= 21 || now.getHours() < 6) return 'sleepy';
@@ -441,15 +443,15 @@ function acornBoardHTML() {
 }
 
 function kidHwHTML() {
-  const d = new Date(); const todayKey = KEYS[d.getDay()]; const isWeekendNow = d.getDay() === 0 || d.getDay() === 6;
-  const hwDay = ui.hwDay || (isWeekendNow ? 'weekend' : todayKey);
+  const d = new Date(); const todayKey = KEYS[d.getDay()];
+  const hwDay = STAMP_DAYS.includes(ui.hwDay) ? ui.hwDay : todayKey;
   const list = hwList(hwDay); const st = stamps();
   let h = '';
   const left = list.filter((x) => x.status !== 'done');
-  const summary = list.length === 0 ? (hwDay === 'weekend' ? '보충할 숙제가 없어요!' : '숙제가 없어요') : left.length ? '남은 숙제 ' + left.length + '개 · 약 ' + left.reduce((a, x) => a + (Number(x.minutes) || 0), 0) + '분' : '다 했어요! 도토리 받았어요';
+  const summary = list.length === 0 ? '숙제가 없어요' : left.length ? '남은 숙제 ' + left.length + '개 · 약 ' + left.reduce((a, x) => a + (Number(x.minutes) || 0), 0) + '분' : '다 했어요! 도토리 받았어요';
   h += '<section class="hw"><div class="hw-head"><h2 class="jua">숙제 보드</h2><span class="muted" style="font-size:14px;font-weight:500">' + summary + '</span></div><div class="days">';
   STAMP_DAYS.forEach((k) => {
-    const on = k === hwDay; const today = k === todayKey || (k === 'weekend' && isWeekendNow);
+    const on = k === hwDay; const today = k === todayKey;
     const n = hwList(k).filter((x) => x.status !== 'done').length;
     h += '<button class="day' + (on ? ' on' : '') + (today ? ' today' : '') + '" data-act="hwDay" data-v="' + k + '"><b>' + DAYNAME[k] + '</b><span class="st-tag ' + (st[k] ? 'st-done' : 'st-left') + '">' + (st[k] ? '도토리!' : n + '개 남음') + '</span></button>';
   });
@@ -459,15 +461,15 @@ function kidHwHTML() {
     h += '<div class="col' + (slim ? ' slim' : '') + '" data-col="' + k + '" style="background:' + bg + '"><div class="col-head" style="color:' + fg + '"><span>' + label + '</span><span>' + (slim ? '' : cards.length) + '</span></div>';
     cards.forEach((x) => {
       const L = LV[x.level] || LV[2]; const hgt = Math.round(52 + Math.min(x.minutes, 60) * 0.9);
-      h += '<button class="card ' + (k === 'done' ? 'done' : '') + '" data-card="' + x.day + '|' + x.id + '|' + (hwDay === 'weekend' ? 'w' : '') + '" style="min-height:' + hgt + 'px">' +
-        '<span class="sub">' + (hwDay === 'weekend' ? DAYNAME[x.day] + '요일 · ' : '') + esc(x.subject) + '</span><span class="title">' + esc(x.title) + '</span>' +
+      h += '<button class="card ' + (k === 'done' ? 'done' : '') + '" data-card="' + x.day + '|' + x.id + '|' + (x.mk ? 'w' : '') + '" style="min-height:' + hgt + 'px">' +
+        '<span class="sub">' + (x.mk ? '보충 · ' + DAYNAME[x.day] + '요일 · ' : '') + esc(x.subject) + '</span><span class="title">' + esc(x.title) + '</span>' +
         '<span class="meta"><span class="lv" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + x.minutes + '분</span></span></button>';
     });
     if (!cards.length && !slim) h += '<div class="empty muted">비어 있어요</div>';
     h += '</div>';
   });
   h += '</div>';
-  if (hwDay === 'weekend') h += '<p class="hint" style="color:#4B3F8C;font-weight:700">주중에 못 한 숙제만 모았어요. 토요일이든 일요일이든 다 하면 도토리!</p>';
+  if (isWE(hwDay) && list.some((x) => x.mk)) h += '<p class="hint" style="color:#4B3F8C;font-weight:700">"보충" 카드는 주중에 못 한 숙제예요. 토요일이든 일요일이든 한 번만 하면 돼요!</p>';
   return h + '<p class="hint muted">카드를 누르거나 꾹 눌러서 끌어 옮겨요</p></section>' + acornBoardHTML();
 }
 
@@ -531,7 +533,7 @@ function alarmBoxHTML() {
     '<label class="check"><input id="alarmChk" type="checkbox"' + (on ? ' checked' : '') + '>이 폰에서 알림 울리기</label><p class="muted" style="font-size:14px;margin:6px 0 0">' + esc(st) + '</p></div>';
 }
 
-const hwPDay = () => (WEEK.some(([k]) => k === ui.pDay) ? ui.pDay : 'mon');
+const hwPDay = () => ui.pDay || 'mon';
 function parentHTML() {
   if (!ui.unlocked) return gateHTML();
   const seg = ui.pSeg; const pDay = seg === 'homework' ? hwPDay() : (ui.pDay || 'mon');
@@ -540,7 +542,7 @@ function parentHTML() {
   h += '</div>';
   if (seg === 'schedule' || seg === 'homework') {
     h += '<div class="pdays">';
-    (seg === 'schedule' ? SWEEK : WEEK).forEach(([k, l]) => { h += '<button class="pday ' + (pDay === k ? 'on' : '') + '" data-act="pDay" data-v="' + k + '">' + l + '</button>'; });
+    SWEEK.forEach(([k, l]) => { h += '<button class="pday ' + (pDay === k ? 'on' : '') + '" data-act="pDay" data-v="' + k + '">' + l + '</button>'; });
     h += '</div>';
   }
   h += '<div class="list">';
@@ -568,7 +570,7 @@ function parentHTML() {
       h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + (r.makeup ? ' · 안 하면 주말' : '') + '</span></div></div>' +
         '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button></div>';
     });
-    h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 화면의 주말 칸에 다시 나와요.</p>';
+    h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">"안 하면 주말"에 체크한 숙제는, 주중에 못 하면 아이 숙제 보드의 토·일에 "보충"으로 다시 나와요. 토·일에는 그날 숙제를 따로 넣을 수도 있어요.</p>';
   } else {
     const got = STAMP_DAYS.filter((k) => stamps()[k]).length;
     const fc = famCode();
@@ -601,7 +603,7 @@ function exportText() {
   const wk = (week, clean, days) => (days || WEEK).map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < (days || WEEK).length - 1 ? ',' : ''); }).join('\n');
   const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
-  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
+  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
 function importText(text) {
   let obj;
@@ -667,7 +669,7 @@ function overlaysHTML() {
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +
         '<div class="row2"><label class="f">난이도<select id="f_level">' + [1, 2, 3].map((l) => '<option value="' + l + '"' + (Number(f.level) === l ? ' selected' : '') + '>' + LV[l].label + '</option>').join('') + '</select></label>' +
         '<label class="f">걸리는 시간(분)<input id="f_minutes" type="number" inputmode="numeric" min="5" step="5" value="' + esc(f.minutes) + '"></label></div>' +
-        '<label class="check"><input id="f_makeup" type="checkbox"' + (f.makeup ? ' checked' : '') + '>안 하면 주말에 보충하기</label>';
+        (isWE(f.day) ? '' : '<label class="check"><input id="f_makeup" type="checkbox"' + (f.makeup ? ' checked' : '') + '>안 하면 주말에 보충하기</label>');
     }
     h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div>' +
       (f.id ? '<button class="textdel" data-act="delForm">' + (f.kind === 'h' ? '이 숙제 지우기' : '이 일정 지우기') + '</button>' : '') + '</div></div>';
@@ -676,7 +678,7 @@ function overlaysHTML() {
     const k = ui.celebrate; const n = monthAcorns(new Date()); const all = n > 0 && n % 5 === 0;
     h += '<div class="overlay" style="align-items:center" data-act="closeCele" data-self="1"><div class="sheet" style="border-radius:28px;margin:20px;align-items:center;text-align:center;gap:8px">' +
       squirrelSVG(120, true) + '<div style="display:flex;gap:4px">' + acornSVG(56, true) + '</div>' +
-      '<div class="jua" style="font-size:28px">' + (all ? '큰 도토리가 됐어요!' : DAYNAME[k] + (k === 'weekend' ? ' ' : '요일 ') + '도토리 받았어요!') + '</div>' +
+      '<div class="jua" style="font-size:28px">' + (all ? '큰 도토리가 됐어요!' : DAYNAME[k] + '요일 도토리 받았어요!') + '</div>' +
       '<p class="muted" style="margin:0;font-size:17px">' + (all ? '도토리 5개가 모여서 큰 도토리 ' + (n / 5) + '개가 됐어요. 다람쥐가 정말 행복해요!' : '숙제를 다 했어요. 이번 달 도토리 ' + n + '개예요!') + '</p>' +
       '<button class="btn primary" style="width:100%;margin-top:8px" data-act="closeCele">좋아요!</button></div></div>';
   }

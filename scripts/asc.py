@@ -86,8 +86,8 @@ def app_info():
     info = next((i for i in infos if (i['attributes'].get('appStoreState') or i['attributes'].get('state')) not in ('READY_FOR_SALE', 'READY_FOR_DISTRIBUTION', 'REPLACED_WITH_NEW_INFO')), infos[0])
     INFO['id'] = info['id']
     call('PATCH', f'/v1/appInfos/{info["id"]}', {'data': {'type': 'appInfos', 'id': info['id'], 'relationships': {
-        'primaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}},
-        'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'PRODUCTIVITY'}}}}})
+        'primaryCategory': {'data': {'type': 'appCategories', 'id': 'PRODUCTIVITY'}},
+        'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}}}}})
 step('카테고리(교육, 생산성)', app_info)
 
 def info_loc():

@@ -552,7 +552,7 @@ function parentHTML() {
     sortedItems(pDay).forEach((r) => {
       const T = TYPE[r.type];
       h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, alarmText(r.alarm)].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="mini' + ((r.notes || []).length ? ' has-memo' : '') + '" data-act="memoS" data-v="' + r.id + '">메모' + ((r.notes || []).length ? ' ' + r.notes.length : '') + '</button><button class="mini" data-act="editS" data-v="' + r.id + '">수정</button></div>';
+        '<button class="mini' + ((r.notes || []).length ? ' has-memo' : '') + '" data-act="memoS" data-v="' + r.id + '">메모' + ((r.notes || []).length ? ' ' + r.notes.length : '') + '</button><button class="mini" data-act="editS" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delS" data-v="' + r.id + '">삭제</button></div>';
     });
     h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
   } else if (seg === 'events') {
@@ -570,7 +570,7 @@ function parentHTML() {
     (data.homework.week[pDay] || []).forEach((r) => {
       const L = LV[r.level] || LV[2];
       h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + '</span></div></div>' +
-        '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button></div>';
+        '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delH" data-v="' + r.id + '">삭제</button></div>';
     });
     h += '<button class="btn dashed" data-act="addH">+ 숙제 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">요일마다 그날 할 숙제를 넣어요. 그날 숙제를 다 하면 도토리 1개!</p>';
   } else {
@@ -744,6 +744,8 @@ const act = {
   editH: (v) => { const d = hwPDay(); const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
   addE: (v) => { const t = ymd(new Date()); ui.form = { kind: 'e', type: v === 'range' ? 'range' : 'time', id: null, title: '', icon: '', memo: '', date: t, start: '10:00', end: '11:00', from: t, to: t, skip: true }; render(); },
   editE: (v) => { const r = data.events.find((x) => x.id === v); if (r) { ui.form = Object.assign({}, r, { kind: 'e', type: r.kind }); render(); } },
+  delS: (v) => { const d = ui.pDay || 'mon'; const r = (data.schedule.week[d] || []).find((x) => x.id === v); if (!r || !confirm('"' + r.place + '" 일정을 지울까요?')) return; data.schedule.week[d] = data.schedule.week[d].filter((x) => x.id !== v); save(); render(); toast('일정을 지웠어요'); },
+  delH: (v) => { const d = hwPDay(); const r = (data.homework.week[d] || []).find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 숙제를 지울까요?')) return; data.homework.week[d] = data.homework.week[d].filter((x) => x.id !== v); save(); render(); toast('숙제를 지웠어요'); },
   delE: (v) => { const r = data.events.find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); toast('일정을 지웠어요'); },
   syncNew: async () => {
     const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));

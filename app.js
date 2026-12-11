@@ -27,6 +27,7 @@ const CARD_COLORS = [
   { bg: '#FFF3C4', fg: '#6E5200' }, { bg: '#FCE4EE', fg: '#8A1F4C' }
 ];
 const HOME_GAP = 15;
+const goesHome = (it) => !it || it.type === 'home' || it.homeAfter !== false; // 끝나고 잠깐 집에 들르는지 (예전 일정·추가 일정은 그대로 집)
 const STORE_KEY = 'daramjwi-data-v1';
 const PIN_KEY = 'daramjwi-pin';
 // 기본 비밀번호는 0000. 예전(기본 0903) 버전을 쓰던 기기는 그대로 0903을 유지해요.
@@ -115,7 +116,7 @@ function normalize(d) {
   const sw = (d.schedule && d.schedule.week) || {};
   const hw = (d.homework && d.homework.week) || {};
   SWEEK.forEach(([k]) => {
-    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: oneIcon(x.icon), memo: x.memo || '', bring: x.bring || '', alarm: alarmVal(x.alarm), notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
+    out.schedule.week[k] = (sw[k] || []).map((x) => ({ id: x.id || 's' + uid(), start: x.start || '15:00', end: x.end || '16:00', place: x.place || '학원', type: TYPE[x.type] ? x.type : 'academy', icon: oneIcon(x.icon), memo: x.memo || '', bring: x.bring || '', alarm: alarmVal(x.alarm), homeAfter: x.homeAfter === undefined ? true : !!x.homeAfter, notes: (Array.isArray(x.notes) ? x.notes : []).filter((n) => n && n.text && (!n.date || isD(n.date))).map((n) => ({ id: n.id || 'n' + uid(), date: n.date || '', text: String(n.text).slice(0, 120) })) }));
     out.schedule.week[k].forEach((it) => { // 예전 '준비물' 칸은 매주 메모로 옮겨요
       if (it.bring) { const t = '준비물: ' + it.bring; if (!it.notes.some((n) => n.text === t)) it.notes.push({ id: 'n' + uid(), date: '', text: t }); it.bring = ''; }
     });
@@ -234,7 +235,7 @@ function nowStatus(date) {
   if (cur) {
     const st = toMin(cur.start); const en = toMin(cur.end); const home = cur.type === 'home';
     s = { type: cur.type, icon: cur.icon, label: home ? '지금은 집에서' : (data.settings.kidName ? data.settings.kidName + '가 있어야 할 곳' : '지금 있어야 할 곳'), place: home ? '집' : cur.place, time: span(cur.start, cur.end), memo: cur.memo, bring: cur.bring, pct: Math.round(((mins - st) / (en - st)) * 100), remain: '끝나기까지 ' + dur(en - mins), next: after(cur) };
-  } else if (nxt && gap < HOME_GAP) {
+  } else if (nxt && (gap < HOME_GAP || !goesHome(prev))) {
     s = { type: nxt.type, icon: nxt.icon, label: '🎒 이동해요! 다음 장소로', moving: true, place: nxt.place, time: short(nxt.start) + ' 시작 · ' + dur(toMin(nxt.start) - mins) + ' 남았어요', bring: nxt.bring };
   } else {
     s = { type: 'home', icon: '🏠', label: weekend && !nxtOut && !prev ? '오늘은 쉬는 날' : '지금은 집으로', place: '집', time: nxtOut ? '다음 일정은 ' + short(nxtOut.start) + ' ' + nxtOut.place : (weekend ? '주말 숙제를 확인해요' : '오늘 일정 끝! 수고했어요') };
@@ -331,7 +332,7 @@ function dayStops(items) {
   items.forEach((it, idx) => {
     if (it.type === 'home') { if (idx > 0) addHome(toMin(it.start), toMin(it.end), it); return; }
     const prev = items[idx - 1];
-    if (prev && prev.type !== 'home') { const g = toMin(it.start) - toMin(prev.end); if (g >= HOME_GAP) { const w = Math.min(WALK, Math.floor(g / 3)); addHome(toMin(prev.end) + w, toMin(it.start) - w); } }
+    if (prev && prev.type !== 'home') { const g = toMin(it.start) - toMin(prev.end); if (g >= HOME_GAP && goesHome(prev)) { const w = Math.min(WALK, Math.floor(g / 3)); addHome(toMin(prev.end) + w, toMin(it.start) - w); } }
     out.push({ place: it.place, icon: it.icon || TYPE_EMOJI[it.type], type: it.type, arrive: toMin(it.start), leave: toMin(it.end), start: it.start, end: it.end, note: (it.type === 'event' ? [it.memo].filter(Boolean) : todayNotes(it, ymd(new Date()))).join(' · ') });
   });
   const lastIt = items[items.length - 1];
@@ -554,7 +555,7 @@ function parentHTML() {
       h += '<div class="item"><div class="t"><span>' + ampm(r.start) + '</span><span class="muted" style="font-weight:500">~ ' + ampm(r.end) + '</span></div><div class="body"><div class="name">' + esc(r.icon || TYPE_EMOJI[r.type] || '') + ' ' + esc(r.place) + ' <span class="tag" style="background:' + T.bg + ';color:' + T.fg + '">' + T.label + '</span></div><div class="desc">' + esc([r.memo, alarmText(r.alarm)].filter(Boolean).join(' · ')) + '</div></div>' +
         '<button class="mini memo-btn' + ((r.notes || []).length ? ' has-memo' : '') + '" data-act="memoS" data-v="' + r.id + '">메모' + ((r.notes || []).length ? '<span class="memo-badge">' + r.notes.length + '</span>' : '') + '</button><button class="mini" data-act="editS" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delS" data-v="' + r.id + '">삭제</button></div>';
     });
-    h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">일정 사이가 15분 이상 비면 아이 화면에 "집", 더 짧으면 "이동해요"로 보여요.</p>';
+    h += '<button class="btn dashed" data-act="addS">+ 일정 추가</button><p class="muted" style="margin:4px 0 0;font-size:14px">"끝나고 잠깐 집에 들러요"를 체크한 일정은, 다음 일정까지 15분 이상 비면 아이 화면에 "잠깐 집"으로 보여요. 체크하지 않으면 "이동해요"로 보여요.</p>';
   } else if (seg === 'events') {
     const today = ymd(new Date());
     const evs = data.events.slice().sort((a, b) => ((a.kind === 'range' ? a.from : a.date) + a.start).localeCompare((b.kind === 'range' ? b.from : b.date) + b.start));
@@ -603,7 +604,7 @@ function parentHTML() {
 const line = (x) => JSON.stringify(x).replace(/,"/g, ', "').replace(/":/g, '": ');
 function exportText() {
   const wk = (week, clean, days) => (days || WEEK).map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < (days || WEEK).length - 1 ? ',' : ''); }).join('\n');
-  const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; return o; };
+  const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; if (x.alarm != null) o.alarm = x.alarm; if (x.homeAfter === false) o.homeAfter = false; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
   return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
@@ -665,7 +666,8 @@ function overlaysHTML() {
       h += '<div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>' +
         '<label class="f">종류<select id="f_type">' + ['school', 'academy', 'home'].map((t) => '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + TYPE[t].label + '</option>').join('') + '</select></label>' +
         '<label class="f">장소 (15자까지, 집이면 비워도 돼요)<input id="f_place" type="text" maxlength="15" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
-        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder=""></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm);
+        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder=""></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm) +
+        '<label class="check"><input id="f_homeAfter" type="checkbox"' + (f.homeAfter ? ' checked' : '') + '><span>끝나고 잠깐 집에 들러요<span class="muted" style="display:block;font-size:13px;font-weight:500">다음 일정까지 15분 이상 빌 때 "잠깐 집"으로 보여요</span></span></label>';
     } else {
       h += '<label class="f">숙제 이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="예: 연산 2장"></label>' +
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +
@@ -738,7 +740,7 @@ const act = {
   lock: () => { ui.unlocked = false; ui.tab = 'kid'; render(); },
   pSeg: (v) => { ui.pSeg = v; render(); },
   pDay: (v) => { ui.pDay = v; render(); },
-  addS: () => { ui.form = { kind: 's', day: ui.pDay || 'mon', id: null, start: '15:00', end: '16:00', type: 'academy', place: '', icon: '', memo: '', bring: '', alarm: null }; render(); },
+  addS: () => { ui.form = { kind: 's', day: ui.pDay || 'mon', id: null, start: '15:00', end: '16:00', type: 'academy', place: '', icon: '', memo: '', bring: '', alarm: null, homeAfter: false }; render(); },
   editS: (v) => { const d = ui.pDay || 'mon'; const r = data.schedule.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 's', day: d }, r); render(); } },
   addH: () => { ui.form = { kind: 'h', day: hwPDay(), id: null, title: '', subject: '', level: 2, minutes: 20, makeup: false }; render(); },
   editH: (v) => { const d = hwPDay(); const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
@@ -809,7 +811,7 @@ const act = {
       data.events = f.id ? data.events.map((x) => (x.id === f.id ? row : x)) : data.events.concat([row]);
     } else if (f.kind === 's') {
       const type = field('f_type') || 'academy';
-      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place').slice(0, PLACE_MAX) || '학원'), icon: oneIcon(field('f_icon')), memo: field('f_memo'), bring: '', alarm: alarmVal(field('f_alarm')), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
+      const row = { id: f.id || 's' + uid(), start: field('f_start') || '15:00', end: field('f_end') || '16:00', type, place: type === 'home' ? '집' : (field('f_place').slice(0, PLACE_MAX) || '학원'), icon: oneIcon(field('f_icon')), memo: field('f_memo'), bring: '', alarm: alarmVal(field('f_alarm')), homeAfter: type === 'home' ? true : !!field('f_homeAfter'), notes: ((data.schedule.week[f.day] || []).find((x) => x.id === f.id) || {}).notes || [] };
       if (toMin(row.end) <= toMin(row.start)) { toast('끝나는 시간이 시작보다 늦어야 해요'); return; }
       const list = data.schedule.week[f.day];
       data.schedule.week[f.day] = f.id ? list.map((x) => (x.id === f.id ? row : x)) : list.concat([row]);

@@ -656,13 +656,13 @@ function overlaysHTML() {
       if (f.type === 'range') h += '<div class="row2"><label class="f">시작 날짜<input id="f_from" type="date" value="' + esc(f.from) + '"></label><label class="f">끝 날짜<input id="f_to" type="date" value="' + esc(f.to) + '"></label></div>' +
         '<label class="check"><input id="f_skip" type="checkbox"' + (f.skip ? ' checked' : '') + '>이 기간엔 평소 학교·학원 일정 쉬기</label>';
       else h += '<label class="f">날짜<input id="f_date" type="date" value="' + esc(f.date) + '"></label><div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>';
-      h += '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="' + (f.type === 'range' ? '🌴' : '🏥') + '"></label><label class="f">메모<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 엄마랑 같이 가요"></label></div>';
+      h += '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder=""></label><label class="f">메모<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 엄마랑 같이 가요"></label></div>';
       if (f.type !== 'range') h += alarmSel(f.alarm);
     } else if (f.kind === 's') {
       h += '<div class="row2"><label class="f">시작<input id="f_start" type="time" value="' + esc(f.start) + '"></label><label class="f">끝<input id="f_end" type="time" value="' + esc(f.end) + '"></label></div>' +
         '<label class="f">종류<select id="f_type">' + ['school', 'academy', 'home'].map((t) => '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + TYPE[t].label + '</option>').join('') + '</select></label>' +
         '<label class="f">장소 (집이면 비워도 돼요)<input id="f_place" type="text" value="' + esc(f.place) + '" placeholder="예: 해법수학"></label>' +
-        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder="📐"></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm);
+        '<div class="row2"><label class="f" style="flex:0 0 90px">아이콘<input id="f_icon" type="text" value="' + esc(f.icon) + '" placeholder=""></label><label class="f">설명<input id="f_memo" type="text" value="' + esc(f.memo) + '" placeholder="예: 저녁 식사"></label></div>' + alarmSel(f.alarm);
     } else {
       h += '<label class="f">숙제 이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="예: 연산 2장"></label>' +
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +

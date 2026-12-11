@@ -211,7 +211,8 @@ body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px +
 .next-tag { display: inline-block; color: #fff; font-size: 14px; font-weight: 800; padding: 3px 10px; border-radius: 999px; margin-right: 8px; vertical-align: 1px; }
 
 /* 일정 메모 */
-.mini.has-memo { border-color: #E5484D; color: #C0262D; }
+.memo-btn { position: relative; }
+.memo-badge { position: absolute; top: -7px; right: -7px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #E5484D; color: #fff; font-size: 11px; font-weight: 800; line-height: 18px; text-align: center; box-shadow: 0 0 0 2px #fff; }
 .mini.del { color: #C0262D; }
 .memo-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #F7F4EF; border-radius: 12px; }
 .memo-row .memo-text { flex: 1; min-width: 0; font-size: 15px; word-break: keep-all; }

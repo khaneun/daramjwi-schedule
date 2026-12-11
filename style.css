@@ -228,3 +228,7 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .route.rest .rest-body { display: flex; flex-direction: column; align-items: center; padding: 6px 10px 14px; }
 .rest-sq { width: 170px; height: 170px; object-fit: contain; }
 .route.rest p { margin: 4px 0 0; font-size: 19px; word-break: keep-all; color: #2F4A1F; text-align: center; }
+/* 지금 일정 패널: 이모지 대신 다람쥐 그림 */
+.now-icon.pic { width: 76px; height: 76px; padding: 4px; overflow: hidden; }
+.now-icon.pic img { width: 100%; height: 100%; object-fit: contain; }
+@media (max-height: 820px) { .now-icon.pic { width: 68px; height: 68px; } }

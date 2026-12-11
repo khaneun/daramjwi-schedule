@@ -285,12 +285,26 @@ const typeIcon = {
 };
 
 /* ---------- 오늘의 길 (이동 지도) ---------- */
+function nowPic(s) {
+  if (s.moving) return 'sq-walk.png';
+  if (s.type === 'event' && s.ranges && s.ranges.some((r) => r.skip) && s.place === (s.ranges.find((r) => r.skip) || {}).title) return 'sq-beach.png';
+  if (s.type === 'home') {
+    const h = new Date().getHours();
+    if (MEAL.test((s.memo || '') + ' ' + (s.icon || ''))) return 'sq-eat.png';
+    if (s.weekend) return 'sq-happy.png';
+    if (h >= 21 || h < 6) return 'sq-sleep.png';
+    return 'sq-home.png';
+  }
+  const p = sqPic({ place: s.place, icon: s.icon, type: s.type }, false);
+  return p === 'squirrel.png' ? 'sq-happy.png' : p;
+}
 function sqPic(stop, last) {
   if (stop.home) {
     if (!last) return stop.eat ? 'sq-eat.png' : 'sq-tv.png';
     const h = new Date().getHours(); return h >= 21 || h < 6 ? 'sq-sleep.png' : 'sq-cheer.png';
   }
   const t = (stop.place || '') + ' ' + (stop.icon || '');
+  if (stop.type === 'school' || /^학교/.test(stop.place || '')) return 'sq-school.png';
   if (/클라이밍|climb|🧗/i.test(t)) return 'sq-climb.png';
   if (/수영|swim|🏊/i.test(t)) return 'sq-swim.png';
   if (/수학|해법|CMS|math|연산|📐/i.test(t)) return 'sq-math.png';
@@ -399,7 +413,7 @@ function kidNowHTML() {
   s.ranges.filter((r) => !(s.type === 'event' && r.title === s.place)).forEach((r) => { h += '<div class="ev-banner">' + esc(r.icon || '📅') + ' ' + esc(r.title) + ' <span>' + md(r.from) + ' ~ ' + md(r.to) + '</span></div>'; });
   h += '<section class="now" style="background:' + T.bg + ';color:' + T.fg + '">' +
     '<div class="now-head"><span' + (s.moving ? ' class="moving"' : '') + '>' + esc(s.label) + '</span><span class="pill">' + TYPE[s.type].label + '</span></div>' +
-    '<div class="now-main"><div class="now-icon">' + esc(s.icon || TYPE_EMOJI[s.type] || '📍') + '</div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
+    '<div class="now-main"><div class="now-icon pic"><img src="' + nowPic(s) + '" alt=""></div><div style="min-width:0"><div class="now-place jua">' + esc(s.place) + '</div><div class="now-time">' + esc(s.time) + '</div></div></div>';
   // 집에서 할 일은 숙제 보드에 있으니 여기선 안 보여요. 특별 일정 메모와 준비물만.
   const box = [s.type === 'event' && s.memo ? '메모: ' + s.memo : '', s.bring ? '준비물: ' + s.bring : ''].filter(Boolean).join(' · ');
   if (box) h += '<div class="now-box">' + esc(box) + '</div>';

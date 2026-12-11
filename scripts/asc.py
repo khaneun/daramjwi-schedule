@@ -9,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(HERE, '..', 'appstore')
 L = json.load(open(os.path.join(SHOTS, 'listing.json'), encoding='utf-8'))
 SUBMIT = os.environ.get('SUBMIT') == 'true'
+VERSION = os.environ.get('APP_VERSION') or '1.1'
 problems = []
 
 def token():
@@ -46,12 +47,12 @@ app = call('GET', f'/v1/apps/{APP_ID}')['data']
 LOCALE = app['attributes'].get('primaryLocale') or 'ko'
 print('앱:', app['attributes'].get('name'), '/ 기본 언어:', LOCALE)
 
-# ---- 버전 1.0 찾기(없으면 만들기)
+# ---- 고칠 수 있는 버전 찾기(없으면 VERSION으로 새로 만들기)
 vers = call('GET', f'/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS&limit=20')['data']
 editable = ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY', 'READY_FOR_REVIEW', 'WAITING_FOR_REVIEW')
 ver = next((v for v in vers if (v['attributes'].get('appStoreState') or v['attributes'].get('appVersionState')) in editable), None)
 if not ver:
-    ver = call('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': '1.0'},
+    ver = call('POST', '/v1/appStoreVersions', {'data': {'type': 'appStoreVersions', 'attributes': {'platform': 'IOS', 'versionString': VERSION},
                'relationships': {'app': {'data': {'type': 'apps', 'id': APP_ID}}}}})['data']
 VID = ver['id']
 state = ver['attributes'].get('appStoreState') or ver['attributes'].get('appVersionState')
@@ -72,6 +73,8 @@ def localization():
     locs = call('GET', f'/v1/appStoreVersions/{VID}/appStoreVersionLocalizations')['data']
     loc = next((x for x in locs if x['attributes']['locale'] == LOCALE), None)
     attrs = {'description': L['description'], 'keywords': L['keywords'], 'promotionalText': L['promotionalText'], 'supportUrl': L['supportUrl']}
+    if L.get('whatsNew') and ver['attributes']['versionString'] != '1.0':
+        attrs['whatsNew'] = L['whatsNew']
     if not loc:
         loc = call('POST', '/v1/appStoreVersionLocalizations', {'data': {'type': 'appStoreVersionLocalizations', 'attributes': dict(attrs, locale=LOCALE),
                    'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VID}}}}})['data']
@@ -88,7 +91,7 @@ def app_info():
     call('PATCH', f'/v1/appInfos/{info["id"]}', {'data': {'type': 'appInfos', 'id': info['id'], 'relationships': {
         'primaryCategory': {'data': {'type': 'appCategories', 'id': 'PRODUCTIVITY'}},
         'secondaryCategory': {'data': {'type': 'appCategories', 'id': 'EDUCATION'}}}}})
-step('카테고리(교육, 생산성)', app_info)
+step('카테고리(생산성, 교육)', app_info)
 
 def info_loc():
     locs = call('GET', f'/v1/appInfos/{INFO["id"]}/appInfoLocalizations')['data']

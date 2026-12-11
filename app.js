@@ -286,25 +286,31 @@ const typeIcon = {
 
 /* ---------- 오늘의 길 (이동 지도) ---------- */
 function sqPic(stop, last) {
-  if (stop.home) return last ? 'sq-cheer.png' : 'sq-tv.png';
+  if (stop.home) {
+    if (!last) return stop.eat ? 'sq-eat.png' : 'sq-tv.png';
+    const h = new Date().getHours(); return h >= 21 || h < 6 ? 'sq-sleep.png' : 'sq-cheer.png';
+  }
   const t = (stop.place || '') + ' ' + (stop.icon || '');
   if (/클라이밍|climb|🧗/i.test(t)) return 'sq-climb.png';
+  if (/수영|swim|🏊/i.test(t)) return 'sq-swim.png';
   if (/수학|해법|CMS|math|연산|📐/i.test(t)) return 'sq-math.png';
   if (/영어|어학원|english|reading|리딩|\bMI\b|🔤/i.test(t)) return 'sq-english.png';
+  if (/독서|논술|한우리|책|도서관|📖|📚/i.test(t)) return 'sq-read.png';
   if (/미술|그림|drawing|art|🎨|🖍/i.test(t)) return 'sq-art.png';
   if (/피아노|piano|🎹/i.test(t)) return 'sq-piano.png';
-  if (/놀이|체육|운동|태권도|축구|수영|줄넘기|playground|🥋|⚽|🛝/i.test(t)) return 'sq-play.png';
+  if (/놀이|체육|운동|태권도|축구|줄넘기|playground|🥋|⚽|🛝/i.test(t)) return 'sq-play.png';
   return 'squirrel.png';
 }
+const MEAL = /식사|저녁|점심|간식|밥|🍱|🍚|🍙|🥪/;
 const todayNotes = (it, ds) => (it.notes || []).filter((n) => !n.date || n.date === ds).map((n) => n.text);
 function dayStops(items) {
   const WALK = 15; const out = [];
-  const addHome = (arrive, leave) => { const l = out[out.length - 1]; if (l && l.home) { l.leave = leave; return; } out.push({ home: true, place: '집', icon: '🏠', arrive, leave }); };
+  const addHome = (arrive, leave, it) => { const eat = !!it && MEAL.test((it.memo || '') + ' ' + (it.icon || '')); const l = out[out.length - 1]; if (l && l.home) { l.leave = leave; l.eat = l.eat || eat; return; } out.push({ home: true, place: '집', icon: '🏠', arrive, leave, eat }); };
   const outs = items.filter((i) => i.type !== 'home');
   if (!outs.length) return [];
   addHome(-1, toMin(items[0].type === 'home' ? items[0].end : items[0].start) - (items[0].type === 'home' ? 0 : 20));
   items.forEach((it, idx) => {
-    if (it.type === 'home') { if (idx > 0) addHome(toMin(it.start), toMin(it.end)); return; }
+    if (it.type === 'home') { if (idx > 0) addHome(toMin(it.start), toMin(it.end), it); return; }
     const prev = items[idx - 1];
     if (prev && prev.type !== 'home') { const g = toMin(it.start) - toMin(prev.end); if (g >= HOME_GAP) { const w = Math.min(WALK, Math.floor(g / 3)); addHome(toMin(prev.end) + w, toMin(it.start) - w); } }
     out.push({ place: it.place, icon: it.icon || TYPE_EMOJI[it.type], type: it.type, arrive: toMin(it.start), leave: toMin(it.end), start: it.start, end: it.end, note: (it.type === 'event' ? [it.memo].filter(Boolean) : todayNotes(it, ymd(new Date()))).join(' · ') });
@@ -314,9 +320,15 @@ function dayStops(items) {
   out[out.length - 1].leave = 9999;
   return out;
 }
+function restHTML(pic, title, msg) {
+  return '<section class="route rest"><div class="route-head"><span class="jua">오늘의 길</span><span>' + esc(title) + '</span></div>' +
+    '<div class="rest-body"><img src="' + pic + '" alt="" class="rest-sq"><p class="jua">' + esc(msg) + '</p></div></section>';
+}
 function routeHTML(date) {
   const di = date.getDay(); const ds = ymd(date);
-  if (di === 0 || di === 6 || rangesOn(ds).some((r) => r.skip)) return '';
+  const off = rangesOn(ds).find((r) => r.skip);
+  if (off) return restHTML('sq-beach.png', '🌴 ' + (off.title || '쉬는 날'), '오늘은 평소 일정이 없어요. 푹 쉬어요!');
+  if (di === 0 || di === 6) return restHTML('sq-happy.png', '🎉 주말', '오늘은 학교도 학원도 없어요. 신나게 놀아요!');
   const items = sortedItems(KEYS[di]).concat(timedOn(ds)).sort((a, b) => toMin(a.start) - toMin(b.start));
   const stops = dayStops(items); if (stops.length < 2) return '';
   const mins = date.getHours() * 60 + date.getMinutes();

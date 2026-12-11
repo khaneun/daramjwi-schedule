@@ -561,7 +561,7 @@ function parentHTML() {
       const past = (e.kind === 'range' ? e.to : e.date) < today;
       const when = e.kind === 'range' ? md(e.from) + ' ~ ' + md(e.to) : md(e.date) + ' ' + ampm(e.start) + ' ~ ' + ampm(e.end);
       h += '<div class="item"' + (past ? ' style="opacity:.5"' : '') + '><div class="body"><div class="name">' + esc(e.icon || '📅') + ' ' + esc(e.title) + ' <span class="tag" style="background:' + TYPE.event.bg + ';color:' + TYPE.event.fg + '">' + (e.kind === 'range' ? '기간' : '시간') + '</span></div><div class="desc">' + esc([when, e.kind === 'range' && e.skip ? '평소 일정 쉬어요' : '', e.memo, e.kind === 'range' ? '' : alarmText(e.alarm)].filter(Boolean).join(' · ')) + '</div></div>' +
-        '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button></div>';
+        '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button><button class="mini del" data-act="delE" data-v="' + e.id + '">삭제</button></div>';
     });
     h += '<div class="row2"><button class="btn dashed" data-act="addE" data-v="time">+ 날짜·시간 일정</button><button class="btn dashed" data-act="addE" data-v="range">+ 기간 일정</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">날짜·시간 일정은 병원처럼 그날 정해진 시간에, 기간 일정은 휴가처럼 며칠 동안 보여요. 기간 일정에서 "평소 일정 쉬기"를 켜면 그동안 학교·학원 일정이 나오지 않아요.</p>';
   } else if (seg === 'homework') {
@@ -740,7 +740,8 @@ const act = {
   addH: () => { ui.form = { kind: 'h', day: ui.pDay || 'mon', id: null, title: '', subject: '', level: 2, minutes: 20, makeup: false }; render(); },
   editH: (v) => { const d = ui.pDay || 'mon'; const r = data.homework.week[d].find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'h', day: d }, r); render(); } },
   addE: (v) => { const t = ymd(new Date()); ui.form = { kind: 'e', type: v === 'range' ? 'range' : 'time', id: null, title: '', icon: '', memo: '', date: t, start: '10:00', end: '11:00', from: t, to: t, skip: true }; render(); },
-  editE: (v) => { const r = data.events.find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'e', type: r.kind }, r); render(); } },
+  editE: (v) => { const r = data.events.find((x) => x.id === v); if (r) { ui.form = Object.assign({}, r, { kind: 'e', type: r.kind }); render(); } },
+  delE: (v) => { const r = data.events.find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); toast('일정을 지웠어요'); },
   syncNew: async () => {
     const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
     await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();

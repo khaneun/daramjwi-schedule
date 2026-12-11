@@ -210,6 +210,7 @@ body.kidmode .acorn-row.floating, body.kidmode .acorn-pill { bottom: calc(12px +
 
 /* 일정 메모 */
 .mini.has-memo { border-color: #E5484D; color: #C0262D; }
+.mini.del { color: #C0262D; }
 .memo-row { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: #F7F4EF; border-radius: 12px; }
 .memo-row .memo-text { flex: 1; min-width: 0; font-size: 15px; word-break: keep-all; }
 .memo-row .mini { height: 32px; width: 32px; padding: 0; color: #A12A1C; }

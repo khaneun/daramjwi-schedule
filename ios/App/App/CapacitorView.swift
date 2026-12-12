@@ -28,7 +28,7 @@ struct LeaveAlarmMeta: AlarmMetadata {}
 /// 나가기 미리 알림.
 /// iOS 26 이상: AlarmKit 알람(무음 모드에서도 울려요). 그보다 낮으면 일반 알림.
 @objc(LeaveAlarmPlugin)
-public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
+public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCenterDelegate {
     public let identifier = "LeaveAlarmPlugin"
     public let jsName = "LeaveAlarm"
     public let pluginMethods: [CAPPluginMethod] = [
@@ -38,6 +38,15 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
     ]
 
     private static let idsKey = "leaveAlarmIds"
+
+    // 앱을 보고 있을 때도 알림이 위에 뜨게 해요
+    override public func load() {
+        UNUserNotificationCenter.current().delegate = self
+    }
+
+    public func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+    }
 
     private var alarmKitAvailable: Bool {
         if #available(iOS 26.0, *) {
@@ -89,8 +98,9 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
                 let mgr = AlarmManager.shared
                 var state = mgr.authorizationState
                 if state == .notDetermined { state = (try? await mgr.requestAuthorization()) ?? .denied }
-                if state != .authorized { call.resolve(["mode": "alarm", "count": 0, "auth": "denied"]); return }
                 var ids: [String] = []
+                var errs: [String] = []
+                if state == .authorized {
                 for (_, date, title) in items.prefix(40) {
                     let alert = AlarmPresentation.Alert(
                         title: LocalizedStringResource(stringLiteral: title),
@@ -99,17 +109,33 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
                     let attrs = AlarmAttributes<LeaveAlarmMeta>(presentation: AlarmPresentation(alert: alert), metadata: LeaveAlarmMeta(), tintColor: Color.orange)
                     let id = UUID()
                     let config = AlarmManager.AlarmConfiguration<LeaveAlarmMeta>.alarm(schedule: .fixed(date), attributes: attrs)
-                    do { _ = try await mgr.schedule(id: id, configuration: config); ids.append(id.uuidString) } catch { }
+                    do { _ = try await mgr.schedule(id: id, configuration: config); ids.append(id.uuidString) } catch { errs.append(String(describing: error)) }
+                }
                 }
                 UserDefaults.standard.set(ids, forKey: Self.idsKey)
-                call.resolve(["mode": "alarm", "count": ids.count, "auth": "authorized"])
+                if !ids.isEmpty {
+                    call.resolve(["mode": "alarm", "count": ids.count, "auth": "authorized", "error": errs.first ?? ""])
+                    return
+                }
+                // 알람(AlarmKit)이 안 되면 일반 알림으로라도 맞춰요
+                let r = await self.scheduleNotifications(items)
+                var res = r
+                res["alarmAuth"] = state == .authorized ? "authorized" : "denied"
+                if let e = errs.first { res["error"] = e }
+                call.resolve(res)
                 return
             }
             #endif
+            call.resolve(await self.scheduleNotifications(items))
+        }
+    }
+
+    private func scheduleNotifications(_ items: [(String, Date, String)]) async -> [String: Any] {
             let center = UNUserNotificationCenter.current()
             let ok = (try? await center.requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-            if !ok { call.resolve(["mode": "notification", "count": 0, "auth": "denied"]); return }
+            if !ok { return ["mode": "notification", "count": 0, "auth": "denied"] }
             var n = 0
+            var err = ""
             for (id, date, title) in items.prefix(60) {
                 let c = UNMutableNotificationContent()
                 c.title = title
@@ -117,10 +143,9 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin {
                 c.sound = .default
                 let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 let req = UNNotificationRequest(identifier: "leave-" + id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false))
-                if (try? await center.add(req)) != nil { n += 1 }
+                do { try await center.add(req); n += 1 } catch { err = String(describing: error) }
             }
-            call.resolve(["mode": "notification", "count": n, "auth": "authorized"])
-        }
+            return ["mode": "notification", "count": n, "auth": "authorized", "error": err]
     }
 
     @objc func clear(_ call: CAPPluginCall) {

@@ -492,7 +492,7 @@ const ALARM_ON_KEY = 'daramjwi-alarm-on';
 const ALARM_SIG_KEY = 'daramjwi-alarm-sig';
 const alarmOn = () => localStorage.getItem(ALARM_ON_KEY) === '1';
 const nativeAlarm = () => !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.nativePromise);
-const alarmState = { mode: '', auth: '', count: 0, busy: false };
+const alarmState = { mode: '', auth: '', count: 0, busy: false, error: '', done: false };
 function upcomingAlarms(from, days) {
   const out = [];
   for (let i = 0; i < days; i++) {
@@ -513,17 +513,17 @@ function upcomingAlarms(from, days) {
 }
 let alarmTimer = null;
 function alarmSyncSoon() { clearTimeout(alarmTimer); alarmTimer = setTimeout(() => alarmSync(false), 1500); }
-async function alarmSync(force) {
+async function alarmSync(force, extra) {
   if (!nativeAlarm() || alarmState.busy) return;
-  const items = alarmOn() ? upcomingAlarms(new Date(), 7) : [];
+  const items = (alarmOn() ? upcomingAlarms(new Date(), 7) : []).concat(extra || []);
   const sig = JSON.stringify(items.map((x) => [x.at, x.title]));
   if (!force && sig === localStorage.getItem(ALARM_SIG_KEY)) return;
   alarmState.busy = true;
   try {
     const r = await window.Capacitor.nativePromise('LeaveAlarm', 'sync', { items });
-    Object.assign(alarmState, { mode: r.mode, auth: r.auth, count: r.count || 0 });
-    localStorage.setItem(ALARM_SIG_KEY, r.auth === 'denied' ? '' : sig);
-  } catch (e) { alarmState.auth = 'error'; }
+    Object.assign(alarmState, { mode: r.mode, auth: r.auth, count: r.count || 0, error: r.error || '', done: true });
+    localStorage.setItem(ALARM_SIG_KEY, r.auth === 'denied' || r.error || (extra && extra.length) ? '' : sig);
+  } catch (e) { Object.assign(alarmState, { auth: 'error', error: String((e && e.message) || e), done: true }); }
   alarmState.busy = false;
   if (ui.tab === 'parent' && ui.pSeg === 'settings' && !ui.form) render();
 }
@@ -532,11 +532,14 @@ function alarmBoxHTML() {
   let st;
   if (!nativeAlarm()) st = '알림은 아이폰 앱에서만 울려요.';
   else if (!on) st = '이 폰에서는 알림이 꺼져 있어요.';
-  else if (alarmState.auth === 'denied') st = '알림 권한이 꺼져 있어요. 아이폰 설정 > 다람쥐스케줄에서 ' + (alarmState.mode === 'alarm' ? '알람' : '알림') + '을 허용해 주세요.';
+  else if (alarmState.auth === 'denied') st = '알림 권한이 꺼져 있어요. 아이폰 설정 > 다람쥐스케줄에서 알람과 알림을 허용해 주세요.';
+  else if (alarmState.auth === 'error') st = '알림을 맞추지 못했어요. (' + alarmState.error + ')';
   else if (!next.length) st = '앞으로 7일 동안 미리 알림이 있는 일정이 없어요. 스케줄에서 일정을 눌러 "미리 알림"을 골라 주세요.';
-  else { const n = next[0]; const d = new Date(n.at); st = '앞으로 7일 동안 ' + next.length + '개를 맞춰 두었어요. 다음 알림: ' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ') ' + clock(d) + ' · ' + n.title; }
+  else { const n = next[0]; const d = new Date(n.at); st = '다음 알림: ' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ') ' + clock(d) + ' · ' + n.title + (alarmState.done ? ' · 이 폰에 맞춘 ' + (alarmState.mode === 'alarm' ? '알람' : '알림') + ' ' + alarmState.count + '개' : ''); }
+  if (alarmState.error && alarmState.auth !== 'error') st += ' (참고: ' + alarmState.error + ')';
   return '<div class="box"><h3>나가기 미리 알림</h3><p>스케줄의 일정마다 "미리 알림"을 정하면, 알림을 켠 폰에서 그 시간에 울려요. 아이 폰에서 켜 두세요. iOS 26 이상은 무음 모드에서도 울리는 알람으로, 그보다 낮으면 일반 알림으로 와요.</p>' +
-    '<label class="check"><input id="alarmChk" type="checkbox"' + (on ? ' checked' : '') + '>이 폰에서 알림 울리기</label><p class="muted" style="font-size:14px;margin:6px 0 0">' + esc(st) + '</p></div>';
+    '<label class="check"><input id="alarmChk" type="checkbox"' + (on ? ' checked' : '') + '>이 폰에서 알림 울리기</label><p class="muted" style="font-size:14px;margin:6px 0 0">' + esc(st) + '</p>' +
+    (nativeAlarm() && on ? '<button class="btn" style="margin-top:8px" data-act="alarmTest">1분 뒤에 시험 알림 울리기</button>' : '') + '</div>';
 }
 
 const hwPDay = () => ui.pDay || 'mon';
@@ -780,6 +783,7 @@ const act = {
     else data.homework.week[f.day] = data.homework.week[f.day].filter((x) => x.id !== f.id);
     save(); ui.form = null; render();
   },
+  alarmTest: () => { const at = Date.now() + 60000; alarmSync(true, [{ id: 'test-' + at, at, title: '시험 알림이에요! 잘 울리나요?' }]).then(() => toast(alarmState.count ? '1분 뒤에 울려요. 앱을 닫고 기다려 보세요' : '알림을 맞추지 못했어요')); },
   setAlarmOn: (on) => { if (on) localStorage.setItem(ALARM_ON_KEY, '1'); else localStorage.removeItem(ALARM_ON_KEY); alarmSync(true).then(() => { toast(on ? (alarmState.count ? '알림 ' + alarmState.count + '개를 맞췄어요' : '알림을 켰어요') : '이 폰의 알림을 껐어요'); }); },
   setKidMode: (on) => { if (on) localStorage.setItem(KIDMODE_KEY, '1'); else localStorage.removeItem(KIDMODE_KEY); toast(on ? '아이 폰 모드를 켰어요. 날짜를 2초 꾹 누르면 부모 탭이 열려요' : '아이 폰 모드를 껐어요'); },
   toKid: () => { ui.unlocked = false; ui.tab = 'kid'; ui.form = null; render(); window.scrollTo(0, 0); },

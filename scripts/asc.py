@@ -79,6 +79,7 @@ def localization():
         loc = call('POST', '/v1/appStoreVersionLocalizations', {'data': {'type': 'appStoreVersionLocalizations', 'attributes': dict(attrs, locale=LOCALE),
                    'relationships': {'appStoreVersion': {'data': {'type': 'appStoreVersions', 'id': VID}}}}})['data']
     else:
+        LOC['id'] = loc['id']
         call('PATCH', f'/v1/appStoreVersionLocalizations/{loc["id"]}', {'data': {'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': attrs}})
     LOC['id'] = loc['id']
 step('설명·키워드·프로모션 텍스트·지원 URL', localization)

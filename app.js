@@ -112,6 +112,22 @@ const alarmSel = (v) => '<label class="f">미리 알림<select id="f_alarm">' + 
 function emptyData() {
   return { schedule: { version: 1, week: emptySWeek(), homeGap: {} }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], vocab: { title: '', words: [] }, settings: { kidName: '', place: '서울' } };
 }
+/* ---------- 영어 단어 (이번 주 단어 시험) ----------
+   data.vocab = { title, words: [{ id, word, pos, meaning, example, exWord, syn: [], ant: [] }] }
+   이 폰(가족 연동을 켜면 그 가족 코드 칸)에만 저장돼요. */
+const POS = ['noun', 'verb', 'adjective', 'adverb', 'preposition', 'conjunction', 'pronoun', 'interjection', 'phrase'];
+const POS_KO = { '명사': 'noun', '동사': 'verb', '형용사': 'adjective', '부사': 'adverb', '전치사': 'preposition', '접속사': 'conjunction', '대명사': 'pronoun', '감탄사': 'interjection', '구': 'phrase', n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', pron: 'pronoun', phr: 'phrase' };
+const posEn = (p) => { p = String(p || '').trim(); const k = p.toLowerCase().replace(/\.$/, ''); return POS_KO[p] || POS_KO[k] || k.slice(0, 14); };
+const VOCAB_MAX = 60;
+const strList = (a, n) => (Array.isArray(a) ? a : String(a || '').split(/[,،、]/)).map((x) => String(x || '').trim()).filter(Boolean).slice(0, n || 6).map((x) => x.slice(0, 30));
+function normWord(x) {
+  if (!x || !String(x.word || '').trim()) return null;
+  return { id: x.id || 'v' + uid(), word: String(x.word).trim().slice(0, 40), pos: posEn(x.pos), meaning: String(x.meaning || x.definition || '').trim().slice(0, 120), example: String(x.example || '').trim().slice(0, 240), exWord: String(x.exWord || '').trim().slice(0, 40), syn: strList(x.syn || x.synonyms), ant: strList(x.ant || x.antonyms) };
+}
+function normVocab(v) {
+  v = v || {};
+  return { title: String(v.title || '').slice(0, 30), words: (Array.isArray(v.words) ? v.words : []).map(normWord).filter(Boolean).slice(0, VOCAB_MAX) };
+}
 function normalize(d) {
   const out = emptyData(); const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
   const sw = (d.schedule && d.schedule.week) || {};
@@ -133,8 +149,13 @@ function normalize(d) {
   out.vocab = normVocab(d.vocab);
   return out;
 }
+// 저장된 내용을 못 읽으면 빈 내용으로 덮어쓰지 않도록: 원본을 따로 남기고, 가족 코드 칸에 올리지 않아요.
+let loadFailed = false;
 function load() {
-  try { const d = JSON.parse(localStorage.getItem(STORE_KEY)); if (d && d.schedule && d.homework) return normalize(d); } catch (e) { /* 처음 */ }
+  const raw = localStorage.getItem(STORE_KEY);
+  try { const d = JSON.parse(raw); if (d && d.schedule && d.homework) return normalize(d); } catch (e) {
+    if (raw) { loadFailed = true; try { localStorage.setItem(STORE_KEY + '-backup', raw); } catch (e2) { /* 무시 */ } }
+  }
   return emptyData();
 }
 function save(fromRemote) {
@@ -156,7 +177,7 @@ function newCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = new
 const showCode = (c) => c.replace(/(.{4})(?=.)/g, '$1-');
 function schedulePush() { if (!famCode()) return; clearTimeout(sync.timer); sync.timer = setTimeout(push, 700); }
 async function push() {
-  const c = famCode(); if (!c) return;
+  const c = famCode(); if (!c || loadFailed) return;
   try {
     const r = await fetch(famURL(c), { method: 'PUT', body: JSON.stringify({ data, updatedAt: localAt() }) });
     if (!r.ok) throw new Error(r.status);
@@ -172,7 +193,7 @@ async function pull(force) {
     const v = await r.json();
     sync.status = 'ok'; sync.last = Date.now();
     if (v && v.data && (force || Number(v.updatedAt) > localAt())) {
-      data = normalize(v.data); save(true); localStorage.setItem(SYNC_AT_KEY, String(Number(v.updatedAt) || Date.now()));
+      data = normalize(v.data); loadFailed = false; save(true); localStorage.setItem(SYNC_AT_KEY, String(Number(v.updatedAt) || Date.now()));
       return true;
     }
     if (!v || Number(v.updatedAt) < localAt()) push();
@@ -544,22 +565,6 @@ function alarmBoxHTML() {
     (nativeAlarm() && on ? '<button class="btn" style="margin-top:8px" data-act="alarmTest">1분 뒤에 시험 알림 울리기</button>' : '') + '</div>';
 }
 
-/* ---------- 영어 단어 (이번 주 단어 시험) ----------
-   data.vocab = { title, words: [{ id, word, pos, meaning, example, exWord, syn: [], ant: [] }] }
-   이 폰(가족 연동을 켜면 그 가족 코드 칸)에만 저장돼요. */
-const POS = ['noun', 'verb', 'adjective', 'adverb', 'preposition', 'conjunction', 'pronoun', 'interjection', 'phrase'];
-const POS_KO = { '명사': 'noun', '동사': 'verb', '형용사': 'adjective', '부사': 'adverb', '전치사': 'preposition', '접속사': 'conjunction', '대명사': 'pronoun', '감탄사': 'interjection', '구': 'phrase', n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', pron: 'pronoun', phr: 'phrase' };
-const posEn = (p) => { p = String(p || '').trim(); const k = p.toLowerCase().replace(/\.$/, ''); return POS_KO[p] || POS_KO[k] || k.slice(0, 14); };
-const VOCAB_MAX = 60;
-const strList = (a, n) => (Array.isArray(a) ? a : String(a || '').split(/[,،、]/)).map((x) => String(x || '').trim()).filter(Boolean).slice(0, n || 6).map((x) => x.slice(0, 30));
-function normWord(x) {
-  if (!x || !String(x.word || '').trim()) return null;
-  return { id: x.id || 'v' + uid(), word: String(x.word).trim().slice(0, 40), pos: posEn(x.pos), meaning: String(x.meaning || x.definition || '').trim().slice(0, 120), example: String(x.example || '').trim().slice(0, 240), exWord: String(x.exWord || '').trim().slice(0, 40), syn: strList(x.syn || x.synonyms), ant: strList(x.ant || x.antonyms) };
-}
-function normVocab(v) {
-  v = v || {};
-  return { title: String(v.title || '').slice(0, 30), words: (Array.isArray(v.words) ? v.words : []).map(normWord).filter(Boolean).slice(0, VOCAB_MAX) };
-}
 const hasVocab = () => !!(data.vocab && data.vocab.words.length);
 // 붙여넣기: JSON({ title, words }) 또는 한 줄에 하나씩 "단어 | 품사 | 뜻 | 예문 | 유의어, … | 반의어, …"
 function parseVocab(text) {

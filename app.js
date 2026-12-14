@@ -658,7 +658,7 @@ function quizHTML() {
 /* ---------- 시험지 사진 → 단어 정리 (Firebase AI Logic · Gemini 무료 등급) ----------
    아이폰 앱에서만: Apple DeviceCheck → Firebase App Check 토큰 → Gemini.
    아래 값은 비밀이 아닌 앱 식별 정보예요(GoogleService-Info.plist). 보호는 App Check가 해요. */
-const AI_CFG = { apiKey: '', projectId: 'squirrel-schedule', projectNumber: '', appId: '', model: 'gemini-3.8-flash' };
+const AI_CFG = { apiKey: '', projectId: 'squirrel-schedule', projectNumber: '669084512604', appId: '1:669084512604:ios:fa5393e9064085d1db5199', model: 'gemini-3.8-flash' };
 const SCAN_PROMPT = [
   'You help a Korean elementary school student (about 9 years old) study for a weekly English vocabulary test.',
   'You will get a photo of the test sheet or word list. Read every target vocabulary word on it and return JSON that matches the schema.',
@@ -693,7 +693,7 @@ async function appCheckToken() {
   const r = await window.Capacitor.nativePromise('DeviceCheck', 'token', {});
   if (!r || !r.ok) throw new Error((r && r.error) || '기기 확인 실패');
   const res = await fetch('https://firebaseappcheck.googleapis.com/v1/projects/' + AI_CFG.projectNumber + '/apps/' + AI_CFG.appId + ':exchangeDeviceCheckToken?key=' + AI_CFG.apiKey,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceToken: r.token }) });
+    { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Ios-Bundle-Identifier': 'com.khaneun.daramjwi' }, body: JSON.stringify({ deviceToken: r.token }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j.token) throw new Error('App Check ' + res.status + (j.error && j.error.message ? ': ' + j.error.message : ''));
   appCheck = { token: j.token, exp: Date.now() + (parseFloat(j.ttl) || 3600) * 1000 };
@@ -715,7 +715,7 @@ function shrinkImage(file, max) {
 async function scanWords(b64) {
   const tok = await appCheckToken();
   const res = await fetch('https://firebasevertexai.googleapis.com/v1beta/projects/' + AI_CFG.projectId + '/models/' + AI_CFG.model + ':generateContent', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_CFG.apiKey, 'X-Firebase-AppCheck': tok },
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_CFG.apiKey, 'X-Firebase-AppCheck': tok, 'X-Ios-Bundle-Identifier': 'com.khaneun.daramjwi' },
     body: JSON.stringify({ systemInstruction: { parts: [{ text: SCAN_PROMPT }] }, contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: b64 } }, { text: 'Make the word list from this vocabulary test sheet.' }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: SCAN_SCHEMA } })
   });
   const j = await res.json().catch(() => ({}));

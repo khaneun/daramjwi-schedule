@@ -110,7 +110,7 @@ const alarmVal = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ||
 const alarmText = (v) => (v == null ? '' : '⏰ ' + (v === 0 ? '시작할 때' : v >= 60 && v % 60 === 0 ? (v / 60) + '시간 전' : v + '분 전'));
 const alarmSel = (v) => '<label class="f">미리 알림<select id="f_alarm">' + ALARM_OPTS.map(([k, l]) => '<option value="' + k + '"' + (String(v == null ? '' : v) === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
 function emptyData() {
-  return { schedule: { version: 1, week: emptySWeek(), homeGap: {} }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], settings: { kidName: '', place: '서울' } };
+  return { schedule: { version: 1, week: emptySWeek(), homeGap: {} }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], vocab: { title: '', words: [] }, settings: { kidName: '', place: '서울' } };
 }
 function normalize(d) {
   const out = emptyData(); const isD = (x) => /^\d{4}-\d{2}-\d{2}$/.test(x || '');
@@ -130,6 +130,7 @@ function normalize(d) {
   if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: oneIcon(e.icon), memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false, alarm: alarmVal(e.alarm) }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
+  out.vocab = normVocab(d.vocab);
   return out;
 }
 function load() {
@@ -413,7 +414,8 @@ function routeHTML(date) {
 function kidTabsHTML() {
   return '<div class="segs" style="padding-top:calc(12px + env(safe-area-inset-top))">' +
     '<button class="seg ' + (ui.kidTab === 'now' ? 'on' : '') + '" data-act="kidTab" data-v="now">지금 일정</button>' +
-    '<button class="seg ' + (ui.kidTab === 'hw' ? 'on' : '') + '" data-act="kidTab" data-v="hw">숙제 · 도토리</button></div>';
+    '<button class="seg ' + (ui.kidTab === 'hw' ? 'on' : '') + '" data-act="kidTab" data-v="hw">' + (hasVocab() ? '숙제·도토리' : '숙제 · 도토리') + '</button>' +
+    (hasVocab() ? '<button class="seg ' + (ui.kidTab === 'words' ? 'on' : '') + '" data-act="kidTab" data-v="words">영어 단어</button>' : '') + '</div>';
 }
 function hasAnySchedule() { return SWEEK.some(([k]) => (data.schedule.week[k] || []).length); }
 
@@ -542,12 +544,145 @@ function alarmBoxHTML() {
     (nativeAlarm() && on ? '<button class="btn" style="margin-top:8px" data-act="alarmTest">1분 뒤에 시험 알림 울리기</button>' : '') + '</div>';
 }
 
+/* ---------- 영어 단어 (이번 주 단어 시험) ----------
+   data.vocab = { title, words: [{ id, word, pos, meaning, example, exWord, syn: [], ant: [] }] }
+   이 폰(가족 연동을 켜면 그 가족 코드 칸)에만 저장돼요. */
+const POS = ['명사', '동사', '형용사', '부사', '전치사', '접속사', '대명사', '감탄사', '구'];
+const VOCAB_MAX = 60;
+const strList = (a, n) => (Array.isArray(a) ? a : String(a || '').split(/[,،、]/)).map((x) => String(x || '').trim()).filter(Boolean).slice(0, n || 6).map((x) => x.slice(0, 30));
+function normWord(x) {
+  if (!x || !String(x.word || '').trim()) return null;
+  return { id: x.id || 'v' + uid(), word: String(x.word).trim().slice(0, 40), pos: String(x.pos || '').trim().slice(0, 10), meaning: String(x.meaning || '').trim().slice(0, 80), example: String(x.example || '').trim().slice(0, 240), exWord: String(x.exWord || '').trim().slice(0, 40), syn: strList(x.syn || x.synonyms), ant: strList(x.ant || x.antonyms) };
+}
+function normVocab(v) {
+  v = v || {};
+  return { title: String(v.title || '').slice(0, 30), words: (Array.isArray(v.words) ? v.words : []).map(normWord).filter(Boolean).slice(0, VOCAB_MAX) };
+}
+const hasVocab = () => !!(data.vocab && data.vocab.words.length);
+// 붙여넣기: JSON({ title, words }) 또는 한 줄에 하나씩 "단어 | 품사 | 뜻 | 예문 | 유의어, … | 반의어, …"
+function parseVocab(text) {
+  text = String(text || '').trim(); if (!text) return null;
+  try {
+    const o = JSON.parse(text); const v = o.vocab || o;
+    if (Array.isArray(v)) return normVocab({ words: v });
+    if (v && Array.isArray(v.words)) return normVocab(v);
+  } catch (e) { /* 줄 모양으로 */ }
+  const words = text.split(/\n+/).map((l) => l.split('|').map((s) => s.trim())).filter((p) => p[0] && p.length >= 2)
+    .map((p) => normWord({ word: p[0], pos: p[1], meaning: p[2], example: p[3], syn: p[4], ant: p[5] })).filter(Boolean);
+  return words.length ? normVocab({ words }) : null;
+}
+// 예문에서 그 단어(바뀐 모양 포함)를 찾아요: [시작, 끝]
+function findInEx(w) {
+  const ex = w.example; if (!ex) return null;
+  const base = w.word.toLowerCase(); const cands = [w.exWord, w.word];
+  if (base.length > 3) cands.push(w.word.slice(0, -1)); if (base.length > 5) cands.push(w.word.slice(0, -2));
+  for (const c of cands) {
+    if (!c) continue;
+    const re = new RegExp('\\b' + c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (c === w.exWord ? '' : "[a-zA-Z']*") + '\\b', 'i');
+    const m = re.exec(ex); if (m) return [m.index, m.index + m[0].length];
+  }
+  return null;
+}
+function exHTML(w, blank) {
+  const r = findInEx(w); if (!r) return esc(w.example);
+  return esc(w.example.slice(0, r[0])) + (blank ? '<span class="v-blank">' + '&nbsp;'.repeat(8) + '</span>' : '<b class="v-hl">' + esc(w.example.slice(r[0], r[1])) + '</b>') + esc(w.example.slice(r[1]));
+}
+const canSpeak = () => typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+function speak(text) {
+  if (!canSpeak() || !text) return;
+  try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 0.85; const v = speechSynthesis.getVoices().find((x) => /^en[-_]US/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { /* 무시 */ }
+}
+const spkBtn = (text, label) => (canSpeak() ? '<button class="v-spk" data-act="vSpeak" data-v="' + esc(text) + '" aria-label="' + (label || '발음 듣기') + '">🔊</button>' : '');
+const chips = (arr, cls) => arr.map((s) => '<span class="v-chip ' + cls + '">' + esc(s) + '</span>').join('');
+const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+function vocabUI() { if (!ui.vocab) ui.vocab = { mode: 'card', i: 0, flip: false, quiz: null }; const n = data.vocab.words.length; if (ui.vocab.i >= n) ui.vocab.i = Math.max(0, n - 1); return ui.vocab; }
+function kidWordsHTML() {
+  const V = vocabUI(); const W = data.vocab.words;
+  if (!W.length) return '<section class="vocab"><p class="muted" style="text-align:center;padding:30px 10px">아직 단어가 없어요. 부모 탭 > 영어 단어에서 넣어 주세요.</p></section>';
+  let h = '<section class="vocab"><div class="v-head"><h2 class="jua">' + esc(data.vocab.title || '이번 주 영어 단어') + '</h2><span class="muted" style="font-size:14px;font-weight:500">' + W.length + '개</span></div>' +
+    '<div class="v-modes"><button class="seg ' + (V.mode === 'card' ? 'on' : '') + '" data-act="vMode" data-v="card">단어 카드</button><button class="seg ' + (V.mode === 'quiz' ? 'on' : '') + '" data-act="vMode" data-v="quiz">퀴즈</button></div>';
+  if (V.mode === 'quiz') return h + quizHTML() + '</section>';
+  const w = W[V.i];
+  h += '<div class="v-card' + (V.flip ? ' flip' : '') + '" data-act="vFlip"><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>' + (w.pos ? '<span class="tag v-pos">' + esc(w.pos) + '</span>' : '');
+  if (!V.flip) h += '<div class="v-hint">눌러서 뜻 보기</div>';
+  else {
+    h += '<div class="v-mean">' + esc(w.meaning || '뜻이 없어요') + '</div>';
+    if (w.example) h += '<div class="v-ex"><div>' + exHTML(w) + '</div>' + spkBtn(w.example, '예문 듣기') + '</div>';
+    if (w.syn.length) h += '<div class="v-rel"><b>비슷한 말</b>' + chips(w.syn, 'syn') + '</div>';
+    if (w.ant.length) h += '<div class="v-rel"><b>반대말</b>' + chips(w.ant, 'ant') + '</div>';
+  }
+  h += '</div><div class="v-nav"><button class="btn" data-act="vGo" data-v="-1"' + (V.i ? '' : ' disabled') + '>◀ 이전</button><span class="jua">' + (V.i + 1) + ' / ' + W.length + '</span><button class="btn" data-act="vGo" data-v="1"' + (V.i < W.length - 1 ? '' : ' disabled') + '>다음 ▶</button></div>';
+  h += '<div class="v-list">' + W.map((x, i) => '<button class="v-li' + (i === V.i ? ' on' : '') + '" data-act="vJump" data-v="' + i + '">' + esc(x.word) + '</button>').join('') + '</div>';
+  return h + '</section>';
+}
+function makeQuiz(onlyIdx) {
+  const W = data.vocab.words; const pool = onlyIdx && onlyIdx.length ? onlyIdx : W.map((_, i) => i);
+  const qs = shuffle(pool).slice(0, 10).map((i) => {
+    const types = ['mean', 'word']; if (findInEx(W[i])) types.push('blank', 'blank');
+    const type = W.length < 2 ? 'mean' : types[Math.floor(Math.random() * types.length)];
+    const others = shuffle(W.map((_, j) => j).filter((j) => j !== i && (type === 'mean' ? W[j].meaning && W[j].meaning !== W[i].meaning : W[j].word.toLowerCase() !== W[i].word.toLowerCase()))).slice(0, 3);
+    return { type, i, opts: shuffle(others.concat([i])), picked: null };
+  });
+  return { qs, n: 0, score: 0, wrong: [] };
+}
+function quizHTML() {
+  const V = ui.vocab; const W = data.vocab.words;
+  if (W.length < 2) return '<p class="muted" style="text-align:center">단어가 2개 이상이면 퀴즈를 할 수 있어요.</p>';
+  if (!V.quiz) V.quiz = makeQuiz();
+  const Q = V.quiz;
+  if (Q.n >= Q.qs.length) {
+    const all = Q.score === Q.qs.length;
+    let h = '<div class="v-result">' + squirrelSVG(110, all ? true : Q.score / Q.qs.length >= 0.6 ? 'hop' : 'pant', false) + '<div class="jua" style="font-size:30px">' + Q.qs.length + '문제 중 ' + Q.score + '개 맞혔어요!</div><p class="muted" style="margin:0;font-size:17px">' + (all ? '모두 맞혔어요! 정말 최고야!' : Q.score / Q.qs.length >= 0.6 ? '잘했어요! 틀린 것만 다시 해 볼까?' : '조금만 더 연습하면 다 맞힐 수 있어!') + '</p>';
+    if (Q.wrong.length) h += '<div class="v-wrong">' + Q.wrong.map((i) => '<div><b>' + esc(W[i] ? W[i].word : '') + '</b> ' + esc(W[i] ? W[i].meaning : '') + '</div>').join('') + '</div>';
+    h += '<div class="row2" style="width:100%">' + (Q.wrong.length ? '<button class="btn" data-act="vQuizAgain" data-v="wrong">틀린 것만 다시</button>' : '') + '<button class="btn primary" data-act="vQuizAgain" data-v="all">새 퀴즈</button></div></div>';
+    return h;
+  }
+  const q = Q.qs[Q.n]; const w = W[q.i]; if (!w) { V.quiz = null; return quizHTML(); }
+  let h = '<div class="v-qhead"><span>' + (Q.n + 1) + ' / ' + Q.qs.length + '</span><span>맞힌 개수 ' + Q.score + '</span></div><div class="v-q">';
+  if (q.type === 'mean') h += '<div class="v-qlabel">이 단어의 뜻은?</div><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>';
+  else if (q.type === 'word') h += '<div class="v-qlabel">이 뜻의 영어 단어는?</div><div class="v-mean">' + esc(w.meaning) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div>';
+  else h += '<div class="v-qlabel">빈칸에 들어갈 단어는?</div><div class="v-ex q">' + exHTML(w, q.picked == null) + '</div>';
+  h += '</div><div class="v-opts">';
+  q.opts.forEach((j) => {
+    const label = q.type === 'mean' ? W[j].meaning : W[j].word;
+    const cls = q.picked == null ? '' : j === q.i ? ' right' : j === q.picked ? ' wrong' : ' dim';
+    h += '<button class="v-opt' + (q.type === 'mean' ? '' : ' en') + cls + '" data-act="vPick" data-v="' + j + '"' + (q.picked != null ? ' disabled' : '') + '>' + esc(label) + '</button>';
+  });
+  h += '</div>';
+  if (q.picked != null) h += '<div class="v-fb ' + (q.picked === q.i ? 'ok' : 'no') + '">' + (q.picked === q.i ? '딩동댕! 맞았어요 🎉' : '아쉬워요! 정답은 <b>' + esc(q.type === 'mean' ? w.meaning : w.word) + '</b>') + '</div><button class="btn primary" style="width:100%" data-act="vNext">' + (Q.n + 1 < Q.qs.length ? '다음 문제' : '결과 보기') + '</button>';
+  return h;
+}
+function parentWordsHTML() {
+  const W = data.vocab.words;
+  let h = '<div class="box"><h3>단어 시험 제목</h3><div class="row2"><input id="vTitle" type="text" maxlength="30" value="' + esc(data.vocab.title) + '" placeholder="예: 12월 3주 단어 시험" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px"><button class="btn" data-act="vSetTitle">저장</button></div></div>';
+  if (!W.length) h += '<p class="muted" style="margin:4px 0;font-size:15px">이번 주 단어를 넣으면 아이 탭에 "영어 단어"가 생겨요. 단어 카드와 퀴즈로 연습해요.</p>';
+  W.forEach((w) => {
+    h += '<div class="item"><div class="body"><div class="name">' + esc(w.word) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div><div class="desc">' + esc([w.meaning, w.example ? '예문 있음' : '', w.syn.length ? '유의어 ' + w.syn.length : '', w.ant.length ? '반의어 ' + w.ant.length : ''].filter(Boolean).join(' · ')) + '</div></div>' +
+      '<button class="mini" data-act="editV" data-v="' + w.id + '">수정</button><button class="mini del" data-act="delV" data-v="' + w.id + '">삭제</button></div>';
+  });
+  h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>';
+  h += '<div class="box"><h3>한 번에 넣기</h3><p>정리된 단어 글을 붙여넣어요. 한 줄에 하나씩 "단어 | 품사 | 뜻 | 예문 | 유의어, … | 반의어, …" 모양도 돼요.</p>' +
+    '<textarea id="vocabPaste" placeholder="apple | 명사 | 사과 | I ate an apple. | fruit |"></textarea>' +
+    '<div class="row2"><button class="btn" data-act="vPaste" data-v="add">지금 단어에 더하기</button><button class="btn primary" data-act="vPaste" data-v="replace">새 단어로 바꾸기</button></div></div>';
+  if (W.length) h += '<button class="textdel" data-act="vClear">단어 모두 지우기</button>';
+  return h;
+}
+function vocabFormHTML(f) {
+  return '<label class="f">영어 단어<input id="f_word" type="text" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(f.word) + '" placeholder="예: brave"></label>' +
+    '<div class="row2"><label class="f" style="flex:0 0 110px">품사<select id="f_pos"><option value="">-</option>' + POS.map((p) => '<option' + (f.pos === p ? ' selected' : '') + '>' + p + '</option>').join('') + (f.pos && !POS.includes(f.pos) ? '<option selected>' + esc(f.pos) + '</option>' : '') + '</select></label>' +
+    '<label class="f">뜻<input id="f_meaning" type="text" maxlength="80" value="' + esc(f.meaning) + '" placeholder="예: 용감한"></label></div>' +
+    '<label class="f">예문<textarea id="f_example" maxlength="240" placeholder="예: The brave boy saved the cat.">' + esc(f.example) + '</textarea></label>' +
+    '<label class="f">비슷한 말 (쉼표로 나눠요)<input id="f_syn" type="text" autocapitalize="off" value="' + esc(f.syn.join(', ')) + '" placeholder="예: bold, fearless"></label>' +
+    '<label class="f">반대말 (쉼표로 나눠요)<input id="f_ant" type="text" autocapitalize="off" value="' + esc(f.ant.join(', ')) + '" placeholder="예: afraid"></label>';
+}
+
 const hwPDay = () => ui.pDay || 'mon';
 function parentHTML() {
   if (!ui.unlocked) return gateHTML();
   const seg = ui.pSeg; const pDay = seg === 'homework' ? hwPDay() : (ui.pDay || 'mon');
   let h = '<header class="p-top" style="display:flex;align-items:flex-end;justify-content:space-between;gap:8px"><div><div class="muted" style="font-size:14px;font-weight:500">부모님만 쓰는 곳이에요</div><h1 class="jua">부모 탭</h1></div>' + (kidMode() ? '<button class="btn" style="height:40px;padding:0 14px;font-size:16px" data-act="toKid">아이 화면으로</button>' : '') + '</header><div class="segs">';
-  [['schedule', '스케줄'], ['homework', '숙제'], ['events', '추가 일정'], ['settings', '설정·파일']].forEach(([k, l]) => { h += '<button class="seg ' + (seg === k ? 'on' : '') + '" data-act="pSeg" data-v="' + k + '">' + l + '</button>'; });
+  [['schedule', '스케줄'], ['homework', '숙제'], ['events', '추가 일정'], ['words', '단어'], ['settings', '설정']].forEach(([k, l]) => { h += '<button class="seg ' + (seg === k ? 'on' : '') + '" data-act="pSeg" data-v="' + k + '">' + l + '</button>'; });
   h += '</div>';
   if (seg === 'schedule' || seg === 'homework') {
     h += '<div class="pdays">';
@@ -573,6 +708,8 @@ function parentHTML() {
         '<button class="mini" data-act="editE" data-v="' + e.id + '">수정</button><button class="mini del" data-act="delE" data-v="' + e.id + '">삭제</button></div>';
     });
     h += '<div class="row2"><button class="btn dashed" data-act="addE" data-v="time">+ 날짜·시간 일정</button><button class="btn dashed" data-act="addE" data-v="range">+ 기간 일정</button></div><p class="muted" style="margin:4px 0 0;font-size:14px">날짜·시간 일정은 병원처럼 그날 정해진 시간에, 기간 일정은 휴가처럼 며칠 동안 보여요. 기간 일정에서 "평소 일정 쉬기"를 켜면 그동안 학교·학원 일정이 나오지 않아요.</p>';
+  } else if (seg === 'words') {
+    h += parentWordsHTML();
   } else if (seg === 'homework') {
     (data.homework.week[pDay] || []).forEach((r) => {
       const L = LV[r.level] || LV[2];
@@ -612,7 +749,7 @@ function exportText() {
   const wk = (week, clean, days) => (days || WEEK).map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < (days || WEEK).length - 1 ? ',' : ''); }).join('\n');
   const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; if (x.alarm != null) o.alarm = x.alarm; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
-  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }' + (Object.keys(data.schedule.homeGap || {}).length ? ',\n    "homeGap": ' + JSON.stringify(data.schedule.homeGap) : '') + '\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
+  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }' + (Object.keys(data.schedule.homeGap || {}).length ? ',\n    "homeGap": ' + JSON.stringify(data.schedule.homeGap) : '') + '\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + (data.vocab.words.length ? ',\n  "vocab": ' + JSON.stringify(data.vocab) : '') + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
 function importText(text) {
   let obj;
@@ -660,8 +797,9 @@ function overlaysHTML() {
   }
   if (ui.form) {
     const f = ui.form; const dn = DAYNAME[f.day];
-    h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + (f.kind === 'e' ? (f.type === 'range' ? '기간 일정' : '날짜·시간 일정') : dn + '요일 ' + (f.kind === 's' ? '일정' : '숙제')) + ' ' + (f.id ? '수정' : '추가') + '</h2>';
-    if (f.kind === 'e') {
+    h += '<div class="overlay"><div class="sheet"><h2 class="jua">' + (f.kind === 'v' ? '영어 단어' : f.kind === 'e' ? (f.type === 'range' ? '기간 일정' : '날짜·시간 일정') : dn + '요일 ' + (f.kind === 's' ? '일정' : '숙제')) + ' ' + (f.id ? '수정' : '추가') + '</h2>';
+    if (f.kind === 'v') h += vocabFormHTML(f);
+    else if (f.kind === 'e') {
       h += '<label class="f">이름<input id="f_title" type="text" maxlength="15" value="' + esc(f.title) + '" placeholder="' + (f.type === 'range' ? '예: 가족 여행' : '예: 치과') + '"></label>';
       if (f.type === 'range') h += '<div class="row2"><label class="f">시작 날짜<input id="f_from" type="date" value="' + esc(f.from) + '"></label><label class="f">끝 날짜<input id="f_to" type="date" value="' + esc(f.to) + '"></label></div>' +
         '<label class="check"><input id="f_skip" type="checkbox"' + (f.skip ? ' checked' : '') + '>이 기간엔 평소 학교·학원 일정 쉬기</label>';
@@ -681,7 +819,7 @@ function overlaysHTML() {
 '';
     }
     h += '<div class="row2" style="margin-top:4px"><button class="btn" data-act="cancelForm">취소</button><button class="btn primary" style="flex:2" data-act="saveForm">저장</button></div>' +
-      (f.id ? '<button class="textdel" data-act="delForm">' + (f.kind === 'h' ? '이 숙제 지우기' : '이 일정 지우기') + '</button>' : '') + '</div></div>';
+      (f.id ? '<button class="textdel" data-act="delForm">' + (f.kind === 'h' ? '이 숙제 지우기' : f.kind === 'v' ? '이 단어 지우기' : '이 일정 지우기') + '</button>' : '') + '</div></div>';
   }
   if (ui.celebrate) {
     const k = ui.celebrate; const n = monthAcorns(new Date()); const all = n > 0 && n % 5 === 0;
@@ -704,7 +842,7 @@ function navHTML() {
 function render() {
   const app = document.getElementById('app');
   let main;
-  if (ui.tab === 'kid') { main = kidTabsHTML() + '<div class="kpane' + (ui.slide ? ' slide-' + ui.slide : '') + '">' + (ui.kidTab === 'now' ? kidNowHTML() : kidHwHTML()) + '</div>'; ui.slide = null; }
+  if (ui.tab === 'kid') { main = kidTabsHTML() + '<div class="kpane' + (ui.slide ? ' slide-' + ui.slide : '') + '">' + (ui.kidTab === 'now' ? kidNowHTML() : ui.kidTab === 'words' && hasVocab() ? kidWordsHTML() : kidHwHTML()) + '</div>'; ui.slide = null; }
   else main = parentHTML();
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
@@ -777,8 +915,9 @@ const act = {
   poke: () => { if (ui.poke) return; ui.poke = POKES[Math.floor(Math.random() * POKES.length)]; render(); setTimeout(() => { ui.poke = null; render(); }, 1400); },
   delForm: () => {
     const f = ui.form; if (!f || !f.id) return;
-    if (!confirm(f.kind === 'h' ? '이 숙제를 지울까요?' : '이 일정을 지울까요?')) return;
-    if (f.kind === 'e') data.events = data.events.filter((x) => x.id !== f.id);
+    if (!confirm(f.kind === 'h' ? '이 숙제를 지울까요?' : f.kind === 'v' ? '이 단어를 지울까요?' : '이 일정을 지울까요?')) return;
+    if (f.kind === 'v') data.vocab.words = data.vocab.words.filter((x) => x.id !== f.id);
+    else if (f.kind === 'e') data.events = data.events.filter((x) => x.id !== f.id);
     else if (f.kind === 's') data.schedule.week[f.day] = data.schedule.week[f.day].filter((x) => x.id !== f.id);
     else data.homework.week[f.day] = data.homework.week[f.day].filter((x) => x.id !== f.id);
     save(); ui.form = null; render();
@@ -804,7 +943,13 @@ const act = {
   cancelForm: () => { ui.form = null; render(); },
   saveForm: () => {
     const f = ui.form; if (!f) return;
-    if (f.kind === 'e') {
+    if (f.kind === 'v') {
+      const row = normWord({ id: f.id || 'v' + uid(), word: field('f_word'), pos: field('f_pos'), meaning: field('f_meaning'), example: field('f_example'), exWord: f.exWord && field('f_example') === f.example ? f.exWord : '', syn: field('f_syn'), ant: field('f_ant') });
+      if (!row) { toast('영어 단어를 적어 주세요'); return; }
+      if (!f.id && data.vocab.words.length >= VOCAB_MAX) { toast('단어는 ' + VOCAB_MAX + '개까지 넣을 수 있어요'); return; }
+      data.vocab.words = f.id ? data.vocab.words.map((x) => (x.id === f.id ? row : x)) : data.vocab.words.concat([row]);
+      ui.vocab = null;
+    } else if (f.kind === 'e') {
       const row = { id: f.id || 'e' + uid(), kind: f.type, title: field('f_title').slice(0, PLACE_MAX) || (f.type === 'range' ? '특별한 날' : '특별 일정'), icon: oneIcon(field('f_icon')), memo: field('f_memo'), date: '', start: '10:00', end: '11:00', from: '', to: '', skip: true, alarm: f.type === 'range' ? null : alarmVal(field('f_alarm')) };
       if (f.type === 'range') {
         row.from = field('f_from'); row.to = field('f_to') || row.from; row.skip = !!field('f_skip');
@@ -831,6 +976,25 @@ const act = {
   },
   export: () => download('daramjwi-data.json', exportText(), 'application/json'),
   paste: () => { const t = field('pasteBox'); if (t) importText(t); },
+  vMode: (v) => { const V = vocabUI(); V.mode = v; if (v === 'quiz') V.quiz = null; render(); },
+  vFlip: () => { const V = vocabUI(); V.flip = !V.flip; render(); },
+  vGo: (v) => { const V = vocabUI(); V.i = Math.max(0, Math.min(data.vocab.words.length - 1, V.i + Number(v))); V.flip = false; render(); },
+  vJump: (v) => { const V = vocabUI(); V.i = Number(v) || 0; V.flip = false; render(); },
+  vSpeak: (v) => speak(v),
+  vPick: (v) => { const Q = vocabUI().quiz; if (!Q) return; const q = Q.qs[Q.n]; if (!q || q.picked != null) return; q.picked = Number(v); if (q.picked === q.i) Q.score++; else Q.wrong.push(q.i); render(); },
+  vNext: () => { const Q = vocabUI().quiz; if (!Q) return; Q.n++; render(); window.scrollTo(0, 0); },
+  vQuizAgain: (v) => { const V = vocabUI(); V.quiz = makeQuiz(v === 'wrong' && V.quiz ? V.quiz.wrong : null); render(); window.scrollTo(0, 0); },
+  vSetTitle: () => { data.vocab.title = field('vTitle').slice(0, 30); save(); toast('제목을 저장했어요'); },
+  addV: () => { ui.form = { kind: 'v', id: null, word: '', pos: '', meaning: '', example: '', exWord: '', syn: [], ant: [] }; render(); },
+  editV: (v) => { const r = data.vocab.words.find((x) => x.id === v); if (r) { ui.form = Object.assign({ kind: 'v' }, r); render(); } },
+  delV: (v) => { const r = data.vocab.words.find((x) => x.id === v); if (!r || !confirm('"' + r.word + '" 단어를 지울까요?')) return; data.vocab.words = data.vocab.words.filter((x) => x.id !== v); ui.vocab = null; save(); render(); toast('단어를 지웠어요'); },
+  vPaste: (v) => {
+    const got = parseVocab(field('vocabPaste')); if (!got) { toast('단어를 읽을 수 없어요. 모양을 확인해 주세요.'); return; }
+    if (v === 'replace') { if (data.vocab.words.length && !confirm('지금 단어 ' + data.vocab.words.length + '개를 지우고 새 단어 ' + got.words.length + '개로 바꿀까요?')) return; data.vocab = { title: got.title || data.vocab.title, words: got.words }; }
+    else data.vocab = normVocab({ title: data.vocab.title || got.title, words: data.vocab.words.concat(got.words) });
+    ui.vocab = null; save(); render(); toast('단어 ' + got.words.length + '개를 넣었어요');
+  },
+  vClear: () => { if (!confirm('단어를 모두 지울까요?')) return; data.vocab = { title: '', words: [] }; ui.vocab = null; if (ui.kidTab === 'words') ui.kidTab = 'now'; save(); render(); },
   setName: () => { data.settings.kidName = field('kidName').slice(0, 20); save(); toast('이름을 저장했어요'); },
   setPin: () => { const p = field('newPin'); if (!/^\d{4}$/.test(p)) { toast('숫자 4자리로 넣어 주세요'); return; } localStorage.setItem(PIN_KEY, p); toast('비밀번호를 바꿨어요'); }
 };
@@ -868,8 +1032,9 @@ document.addEventListener('touchend', (e) => {
   if (!sw || drag || ui.tab !== 'kid') return;
   const t = e.changedTouches[0]; const dx = t.clientX - sw.x; const dy = t.clientY - sw.y;
   if (Date.now() - sw.at > 700 || Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-  const to = dx < 0 ? 'hw' : 'now';
-  if (to === ui.kidTab) return;
+  const order = hasVocab() ? ['now', 'hw', 'words'] : ['now', 'hw'];
+  const to = order[Math.max(0, Math.min(order.length - 1, order.indexOf(ui.kidTab) + (dx < 0 ? 1 : -1)))];
+  if (!to || to === ui.kidTab) return;
   suppressClick = true; setTimeout(() => { suppressClick = false; }, 350);
   ui.tip = null; ui.slide = dx < 0 ? 'l' : 'r'; act.kidTab(to);
 }, { passive: true });

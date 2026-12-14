@@ -110,7 +110,7 @@ const alarmVal = (v) => (v === '' || v == null || !Number.isFinite(Number(v)) ||
 const alarmText = (v) => (v == null ? '' : '⏰ ' + (v === 0 ? '시작할 때' : v >= 60 && v % 60 === 0 ? (v / 60) + '시간 전' : v + '분 전'));
 const alarmSel = (v) => '<label class="f">미리 알림<select id="f_alarm">' + ALARM_OPTS.map(([k, l]) => '<option value="' + k + '"' + (String(v == null ? '' : v) === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>';
 function emptyData() {
-  return { schedule: { version: 1, week: emptySWeek(), homeGap: {} }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [] }, events: [], vocab: { title: '', words: [] }, settings: { kidName: '', place: '서울' } };
+  return { schedule: { version: 1, week: emptySWeek(), homeGap: {} }, homework: { version: 1, weekOf: mondayOf(new Date()), week: emptySWeek() }, acorns: { pastTotal: 0, log: [], got: [] }, events: [], vocab: { title: '', words: [] }, settings: { kidName: '', place: '서울' } };
 }
 /* ---------- 영어 단어 (이번 주 단어 시험) ----------
    data.vocab = { title, words: [{ id, word, pos, meaning, example, exWord, syn: [], ant: [] }] }
@@ -143,6 +143,7 @@ function normalize(d) {
   if (d.homework && d.homework.weekOf) out.homework.weekOf = d.homework.weekOf;
   if (d.acorns && Number.isFinite(Number(d.acorns.pastTotal))) out.acorns.pastTotal = Number(d.acorns.pastTotal);
   if (d.acorns && Array.isArray(d.acorns.log)) out.acorns.log = d.acorns.log.filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(x));
+  if (d.acorns && Array.isArray(d.acorns.got)) out.acorns.got = STAMP_DAYS.filter((k) => d.acorns.got.includes(k));
   if (Array.isArray(d.events)) out.events = d.events.filter((e) => e && (e.kind === 'range' ? isD(e.from) && isD(e.to) : isD(e.date))).map((e) => ({ id: e.id || 'e' + uid(), kind: e.kind === 'range' ? 'range' : 'time', title: String(e.title || '특별 일정').slice(0, 40), icon: oneIcon(e.icon), memo: e.memo || '', date: e.date || '', start: e.start || '10:00', end: e.end || '11:00', from: e.from || '', to: e.to || '', skip: e.skip !== false, alarm: alarmVal(e.alarm) }));
   if (d.settings && typeof d.settings.kidName === 'string') out.settings.kidName = d.settings.kidName.slice(0, 20);
   if (d.settings && PLACES[d.settings.place]) out.settings.place = d.settings.place;
@@ -216,13 +217,14 @@ function monthAcorns(date) {
 }
 function rollWeek() {
   const thisMon = mondayOf(new Date());
-  if (!data.homework.weekOf || data.homework.weekOf >= thisMon) return false;
-  const earned = STAMP_DAYS.filter((k) => stampEarned(k));
+  const locked = lockStamps();
+  if (!data.homework.weekOf || data.homework.weekOf >= thisMon) { if (locked) save(); return false; }
+  const st = stamps(); const earned = STAMP_DAYS.filter((k) => st[k]);
   data.acorns.pastTotal += earned.length;
   const keepFrom = ymd(new Date(new Date().getFullYear() - 1, new Date().getMonth(), 1));
   data.acorns.log = data.acorns.log.concat(earned.map(stampDate)).filter((x) => x >= keepFrom);
   SWEEK.forEach(([k]) => { data.homework.week[k] = (data.homework.week[k] || []).map((x) => Object.assign({}, x, { status: 'todo', weekendDone: false })); });
-  data.homework.weekOf = thisMon;
+  data.homework.weekOf = thisMon; data.acorns.got = [];
   save();
   return true;
 }
@@ -238,7 +240,15 @@ function makeupList() {
 function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
 // 숙제가 있고 다 한 날만 도토리. 숙제가 없는 날은 도토리 없음
 function stampEarned(day) { const l = hwList(day); return l.length > 0 && l.every((x) => x.status === 'done'); }
-function stamps() { const o = {}; STAMP_DAYS.forEach((d) => { o[d] = stampEarned(d); }); return o; }
+// 그날 숙제를 다 한 순간 도토리를 확정(got). 나중에 부모가 숙제를 더 넣어도 없어지지 않고, 아이가 그날 숙제 체크를 풀 때만 빠져요
+function stamps() { const g = data.acorns.got || []; const o = {}; STAMP_DAYS.forEach((d) => { o[d] = g.includes(d) || stampEarned(d); }); return o; }
+function lockStamps() {
+  const g = data.acorns.got || (data.acorns.got = []);
+  const add = STAMP_DAYS.filter((k) => !g.includes(k) && stampEarned(k));
+  if (!add.length) return false;
+  data.acorns.got = STAMP_DAYS.filter((k) => g.includes(k) || add.includes(k));
+  return true;
+}
 
 const md = (ds) => { const p = ds.split('-').map(Number); return p[1] + '/' + p[2]; };
 function rangesOn(ds) { return data.events.filter((e) => e.kind === 'range' && e.from <= ds && ds <= e.to); }
@@ -753,7 +763,7 @@ function exportText() {
   const wk = (week, clean, days) => (days || WEEK).map(([k], i) => { const arr = week[k] || []; return '      "' + k + '": [' + (arr.length ? '\n' + arr.map((x) => '        ' + line(clean(x))).join(',\n') + '\n      ' : '') + ']' + (i < (days || WEEK).length - 1 ? ',' : ''); }).join('\n');
   const sc = (x) => { const o = { start: x.start, end: x.end, place: x.place, type: x.type }; if (x.icon) o.icon = x.icon; if (x.memo) o.memo = x.memo; if (x.bring) o.bring = x.bring; if (x.notes && x.notes.length) o.notes = x.notes; if (x.alarm != null) o.alarm = x.alarm; return o; };
   const hc = (x) => { const o = { id: x.id, title: x.title, subject: x.subject, level: x.level, minutes: x.minutes, status: x.status }; if (x.makeup) o.makeup = true; if (x.weekendDone) o.weekendDone = true; return o; };
-  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }' + (Object.keys(data.schedule.homeGap || {}).length ? ',\n    "homeGap": ' + JSON.stringify(data.schedule.homeGap) : '') + '\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + ' },\n  "events": ' + JSON.stringify(data.events) + (data.vocab.words.length ? ',\n  "vocab": ' + JSON.stringify(data.vocab) : '') + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
+  return '{\n  "schedule": {\n    "version": 1,\n    "week": {\n' + wk(data.schedule.week, sc, SWEEK) + '\n    }' + (Object.keys(data.schedule.homeGap || {}).length ? ',\n    "homeGap": ' + JSON.stringify(data.schedule.homeGap) : '') + '\n  },\n  "homework": {\n    "version": 1,\n    "weekOf": "' + data.homework.weekOf + '",\n    "week": {\n' + wk(data.homework.week, hc, SWEEK) + '\n    }\n  },\n  "acorns": { "pastTotal": ' + data.acorns.pastTotal + ', "log": ' + JSON.stringify(data.acorns.log) + (data.acorns.got.length ? ', "got": ' + JSON.stringify(data.acorns.got) : '') + ' },\n  "events": ' + JSON.stringify(data.events) + (data.vocab.words.length ? ',\n  "vocab": ' + JSON.stringify(data.vocab) : '') + ',\n  "settings": { "kidName": ' + JSON.stringify(data.settings.kidName) + ' }\n}';
 }
 function importText(text) {
   let obj;
@@ -869,6 +879,8 @@ function toast(msg) { ui.toast = msg; render(); clearTimeout(toastTimer); toastT
 function move(day, id, status, weekendBoard) {
   const before = stamps();
   data.homework.week[day] = (data.homework.week[day] || []).map((x) => (x.id === id ? Object.assign({}, x, { status }, weekendBoard ? { weekendDone: status === 'done' } : {}) : x));
+  if (status !== 'done') data.acorns.got = (data.acorns.got || []).filter((k) => k !== day);
+  lockStamps();
   save();
   const after = stamps();
   const newly = STAMP_DAYS.find((k) => after[k] && !before[k]);

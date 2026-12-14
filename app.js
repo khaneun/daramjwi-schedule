@@ -612,16 +612,11 @@ function kidWordsHTML() {
     '<div class="v-modes"><button class="seg ' + (V.mode === 'card' ? 'on' : '') + '" data-act="vMode" data-v="card">Word Cards</button><button class="seg ' + (V.mode === 'quiz' ? 'on' : '') + '" data-act="vMode" data-v="quiz">Quiz</button></div>';
   if (V.mode === 'quiz') return h + quizHTML() + '</section>';
   const w = W[V.i];
-  h += '<div class="v-card' + (V.flip ? ' flip' : '') + '" data-act="vFlip"><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>' + (w.pos ? '<span class="tag v-pos">' + esc(w.pos) + '</span>' : '');
-  if (!V.flip) h += '<div class="v-hint">Tap to see the meaning</div>';
-  else {
-    h += '<div class="v-mean">' + esc(w.meaning || '—') + '</div>';
-    if (w.example) h += '<div class="v-ex"><div>' + exHTML(w) + '</div>' + spkBtn(w.example, 'Listen to the sentence') + '</div>';
-    if (w.syn.length) h += '<div class="v-rel"><b>Synonyms</b>' + chips(w.syn, 'syn') + '</div>';
-    if (w.ant.length) h += '<div class="v-rel"><b>Antonyms</b>' + chips(w.ant, 'ant') + '</div>';
-  }
-  h += '</div><div class="v-nav"><button class="btn" data-act="vGo" data-v="-1"' + (V.i ? '' : ' disabled') + '>◀ Back</button><span class="jua">' + (V.i + 1) + ' / ' + W.length + '</span><button class="btn" data-act="vGo" data-v="1"' + (V.i < W.length - 1 ? '' : ' disabled') + '>Next ▶</button></div>';
-  h += '<div class="v-list">' + W.map((x, i) => '<button class="v-li' + (i === V.i ? ' on' : '') + '" data-act="vJump" data-v="' + i + '">' + esc(x.word) + '</button>').join('') + '</div>';
+  h += '<div class="v-card"><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>' + (w.pos ? '<span class="tag v-pos">' + esc(w.pos) + '</span>' : '') +
+    '<div class="v-line"></div><div class="v-mean">' + esc(w.meaning || '—') + '</div>';
+  if (w.example) h += '<div class="v-ex"><div>' + exHTML(w) + '</div>' + spkBtn(w.example, 'Listen to the sentence') + '</div>';
+  if (w.syn.length || w.ant.length) h += '<div class="v-rels">' + (w.syn.length ? '<div class="v-rel"><b>Synonyms</b>' + chips(w.syn, 'syn') + '</div>' : '') + (w.ant.length ? '<div class="v-rel"><b>Antonyms</b>' + chips(w.ant, 'ant') + '</div>' : '') + '</div>';
+  h += '</div><div class="v-nav"><button class="v-arrow" data-act="vGo" data-v="-1" aria-label="Back"' + (V.i ? '' : ' disabled') + '>‹</button><span>' + (V.i + 1) + ' / ' + W.length + '</span><button class="v-arrow" data-act="vGo" data-v="1" aria-label="Next"' + (V.i < W.length - 1 ? '' : ' disabled') + '>›</button></div>';
   return h + '</section>';
 }
 function makeQuiz(onlyIdx) {
@@ -987,7 +982,6 @@ const act = {
   export: () => download('daramjwi-data.json', exportText(), 'application/json'),
   paste: () => { const t = field('pasteBox'); if (t) importText(t); },
   vMode: (v) => { const V = vocabUI(); V.mode = v; if (v === 'quiz') V.quiz = null; render(); },
-  vFlip: () => { const V = vocabUI(); V.flip = !V.flip; render(); },
   vGo: (v) => { const V = vocabUI(); V.i = Math.max(0, Math.min(data.vocab.words.length - 1, V.i + Number(v))); V.flip = false; render(); },
   vJump: (v) => { const V = vocabUI(); V.i = Number(v) || 0; V.flip = false; render(); },
   vSpeak: (v) => speak(v),

@@ -298,3 +298,12 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-mean { font-family: -apple-system, system-ui, sans-serif; font-size: 21px; line-height: 1.35; }
 .vocab .v-qhead, .vocab .v-hint, .vocab .v-rel b, .vocab .v-fb, .vocab .v-result .jua, .vocab .v-result p, .vocab .v-modes .seg, .vocab .v-nav .btn, .vocab .v-head h2 { font-family: -apple-system, system-ui, sans-serif; }
 .vocab, .vocab button, .vocab .jua { font-family: -apple-system, system-ui, sans-serif; }
+/* 단어 카드: 누르지 않아도 뜻·예문·유의어가 다 보이게 */
+.v-card { justify-content: flex-start; gap: 8px; padding: 22px 18px 18px; min-height: 0; }
+.v-line { width: 40px; height: 3px; border-radius: 2px; background: #F0E6D8; margin: 4px 0 2px; }
+.v-rels { width: 100%; display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+.v-rel b { display: inline-block; min-width: 82px; text-align: left; font-size: 14px; color: #8C7B6B; }
+.v-nav { justify-content: center; gap: 18px; }
+.v-nav span { font-size: 15px; min-width: 48px; color: #8C7B6B; font-weight: 600; }
+.v-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #E4DDD3; background: #fff; font-size: 26px; line-height: 1; padding: 0 0 3px; color: #5A4A3E; }
+.v-arrow:disabled { opacity: .3; }

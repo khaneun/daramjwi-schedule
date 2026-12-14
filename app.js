@@ -686,7 +686,17 @@ const SCAN_SCHEMA = {
     }, required: ['word', 'pos', 'meaning', 'example', 'exWord', 'syn', 'ant'] } }
   }, required: ['title', 'words']
 };
-const scanReady = () => !!(AI_CFG.apiKey && !AI_CFG.apiKey.startsWith('__') && AI_CFG.appId && AI_CFG.projectNumber && nativeAlarm());
+// 사진 단어 정리는 지금은 관리자 가족만 시범으로 써요. 가족 코드 자체가 아니라 SHA-256 값만 넣어 둬요.
+const SCAN_FAMILIES = ['ee5acd91c1c6744cb1d4d216e3a0da3bc4d690cd9d6ab007b15ce0d6b4ffce0f'];
+let scanAdmin = false;
+async function checkScanAdmin() {
+  const c = famCode().toUpperCase().replace(/[^A-Z0-9]/g, ''); let ok = false;
+  if (c && SCAN_FAMILIES.length && window.crypto && crypto.subtle) {
+    try { const h = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(c))), (b) => b.toString(16).padStart(2, '0')).join(''); ok = SCAN_FAMILIES.includes(h); } catch (e) { ok = false; }
+  }
+  if (ok !== scanAdmin) { scanAdmin = ok; if (ui.tab === 'parent' && ui.pSeg === 'words' && idle()) render(); }
+}
+const scanReady = () => !!(scanAdmin && AI_CFG.apiKey && !AI_CFG.apiKey.startsWith('__') && AI_CFG.appId && AI_CFG.projectNumber && nativeAlarm());
 let appCheck = null;
 async function appCheckToken() {
   if (appCheck && appCheck.exp > Date.now() + 60000) return appCheck.token;
@@ -755,7 +765,7 @@ function parentWordsHTML() {
     h += '<div class="item"><div class="body"><div class="name">' + esc(w.word) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div><div class="desc">' + esc([w.meaning, w.example ? '예문 있음' : '', w.syn.length ? '유의어 ' + w.syn.length : '', w.ant.length ? '반의어 ' + w.ant.length : ''].filter(Boolean).join(' · ')) + '</div></div>' +
       '<button class="mini" data-act="editV" data-v="' + w.id + '">수정</button><button class="mini del" data-act="delV" data-v="' + w.id + '">삭제</button></div>';
   });
-  h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>' + scanBoxHTML();
+  h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>' + (scanAdmin ? scanBoxHTML() : '');
   h += '<div class="box"><h3>한 번에 넣기</h3><p>정리된 단어 글을 붙여넣어요. 한 줄에 하나씩 "단어 | 품사 | 뜻(영어) | 예문 | 유의어, … | 반의어, …" 모양도 돼요.</p>' +
     '<textarea id="vocabPaste" placeholder="brave | adjective | not afraid | The brave boy saved the cat. | bold | afraid"></textarea>' +
     '<div class="row2"><button class="btn" data-act="vPaste" data-v="add">지금 단어에 더하기</button><button class="btn primary" data-act="vPaste" data-v="replace">새 단어로 바꾸기</button></div></div>';
@@ -990,7 +1000,7 @@ const act = {
   delH: (v) => { const d = hwPDay(); const r = (data.homework.week[d] || []).find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 숙제를 지울까요?')) return; data.homework.week[d] = data.homework.week[d].filter((x) => x.id !== v); save(); render(); toast('숙제를 지웠어요'); },
   delE: (v) => { const r = data.events.find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); toast('일정을 지웠어요'); },
   syncNew: async () => {
-    const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
+    const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); checkScanAdmin(); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
     await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();
   },
   syncJoin: async () => {
@@ -1001,12 +1011,12 @@ const act = {
       const v = await r.json();
       if (!v || !v.data) { toast('그 가족 코드를 찾을 수 없어요'); return; }
       if (!confirm('이 폰의 일정·숙제를 가족 코드의 내용으로 바꿀까요?')) return;
-      localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, '0');
+      localStorage.setItem(SYNC_CODE_KEY, c); checkScanAdmin(); localStorage.setItem(SYNC_AT_KEY, '0');
       await pull(true); rollWeek(); toast('가족 코드로 연결했어요'); render();
     } catch (e) { toast('인터넷 연결을 확인해 주세요'); }
   },
   syncNow: async () => { await pull(); if (sync.status === 'ok') push(); rollWeek(); render(); },
-  syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; render(); },
+  syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); checkScanAdmin(); sync.status = ''; render(); },
   setPlace: () => { const v = field('placeSel'); if (!PLACES[v] || v === data.settings.place) return; data.settings.place = v; save(); loadWeather(true); toast(v + ' 날씨로 바꿨어요'); },
   poke: () => { if (ui.poke) return; ui.poke = POKES[Math.floor(Math.random() * POKES.length)]; render(); setTimeout(() => { ui.poke = null; render(); }, 1400); },
   delForm: () => {
@@ -1189,6 +1199,7 @@ setInterval(() => { if (famCode() && !document.hidden) pullAndRender(); }, 15000
 setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 60000);
 loadWeather();
 alarmSync(false);
+checkScanAdmin();
 setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); loadWeather(); alarmSync(false); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

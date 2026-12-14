@@ -293,3 +293,8 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-opt.en { font-family: -apple-system, system-ui, sans-serif; font-weight: 700; }
 #f_example { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; height: 90px; }
 #f_word, #f_syn, #f_ant { font-family: -apple-system, system-ui, sans-serif; }
+.v-opts.one { grid-template-columns: 1fr; }
+.v-opts.one .v-opt { min-height: 52px; font-family: -apple-system, system-ui, sans-serif; font-size: 17px; font-weight: 600; text-align: left; padding: 10px 14px; }
+.v-mean { font-family: -apple-system, system-ui, sans-serif; font-size: 21px; line-height: 1.35; }
+.vocab .v-qhead, .vocab .v-hint, .vocab .v-rel b, .vocab .v-fb, .vocab .v-result .jua, .vocab .v-result p, .vocab .v-modes .seg, .vocab .v-nav .btn, .vocab .v-head h2 { font-family: -apple-system, system-ui, sans-serif; }
+.vocab, .vocab button, .vocab .jua { font-family: -apple-system, system-ui, sans-serif; }

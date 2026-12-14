@@ -415,7 +415,7 @@ function kidTabsHTML() {
   return '<div class="segs" style="padding-top:calc(12px + env(safe-area-inset-top))">' +
     '<button class="seg ' + (ui.kidTab === 'now' ? 'on' : '') + '" data-act="kidTab" data-v="now">지금 일정</button>' +
     '<button class="seg ' + (ui.kidTab === 'hw' ? 'on' : '') + '" data-act="kidTab" data-v="hw">' + (hasVocab() ? '숙제·도토리' : '숙제 · 도토리') + '</button>' +
-    (hasVocab() ? '<button class="seg ' + (ui.kidTab === 'words' ? 'on' : '') + '" data-act="kidTab" data-v="words">영어 단어</button>' : '') + '</div>';
+    (hasVocab() ? '<button class="seg ' + (ui.kidTab === 'words' ? 'on' : '') + '" data-act="kidTab" data-v="words">English</button>' : '') + '</div>';
 }
 function hasAnySchedule() { return SWEEK.some(([k]) => (data.schedule.week[k] || []).length); }
 
@@ -547,12 +547,14 @@ function alarmBoxHTML() {
 /* ---------- 영어 단어 (이번 주 단어 시험) ----------
    data.vocab = { title, words: [{ id, word, pos, meaning, example, exWord, syn: [], ant: [] }] }
    이 폰(가족 연동을 켜면 그 가족 코드 칸)에만 저장돼요. */
-const POS = ['명사', '동사', '형용사', '부사', '전치사', '접속사', '대명사', '감탄사', '구'];
+const POS = ['noun', 'verb', 'adjective', 'adverb', 'preposition', 'conjunction', 'pronoun', 'interjection', 'phrase'];
+const POS_KO = { '명사': 'noun', '동사': 'verb', '형용사': 'adjective', '부사': 'adverb', '전치사': 'preposition', '접속사': 'conjunction', '대명사': 'pronoun', '감탄사': 'interjection', '구': 'phrase', n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb', prep: 'preposition', conj: 'conjunction', pron: 'pronoun', phr: 'phrase' };
+const posEn = (p) => { p = String(p || '').trim(); const k = p.toLowerCase().replace(/\.$/, ''); return POS_KO[p] || POS_KO[k] || k.slice(0, 14); };
 const VOCAB_MAX = 60;
 const strList = (a, n) => (Array.isArray(a) ? a : String(a || '').split(/[,،、]/)).map((x) => String(x || '').trim()).filter(Boolean).slice(0, n || 6).map((x) => x.slice(0, 30));
 function normWord(x) {
   if (!x || !String(x.word || '').trim()) return null;
-  return { id: x.id || 'v' + uid(), word: String(x.word).trim().slice(0, 40), pos: String(x.pos || '').trim().slice(0, 10), meaning: String(x.meaning || '').trim().slice(0, 80), example: String(x.example || '').trim().slice(0, 240), exWord: String(x.exWord || '').trim().slice(0, 40), syn: strList(x.syn || x.synonyms), ant: strList(x.ant || x.antonyms) };
+  return { id: x.id || 'v' + uid(), word: String(x.word).trim().slice(0, 40), pos: posEn(x.pos), meaning: String(x.meaning || x.definition || '').trim().slice(0, 120), example: String(x.example || '').trim().slice(0, 240), exWord: String(x.exWord || '').trim().slice(0, 40), syn: strList(x.syn || x.synonyms), ant: strList(x.ant || x.antonyms) };
 }
 function normVocab(v) {
   v = v || {};
@@ -599,20 +601,20 @@ const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) {
 function vocabUI() { if (!ui.vocab) ui.vocab = { mode: 'card', i: 0, flip: false, quiz: null }; const n = data.vocab.words.length; if (ui.vocab.i >= n) ui.vocab.i = Math.max(0, n - 1); return ui.vocab; }
 function kidWordsHTML() {
   const V = vocabUI(); const W = data.vocab.words;
-  if (!W.length) return '<section class="vocab"><p class="muted" style="text-align:center;padding:30px 10px">아직 단어가 없어요. 부모 탭 > 영어 단어에서 넣어 주세요.</p></section>';
-  let h = '<section class="vocab"><div class="v-head"><h2 class="jua">' + esc(data.vocab.title || '이번 주 영어 단어') + '</h2><span class="muted" style="font-size:14px;font-weight:500">' + W.length + '개</span></div>' +
-    '<div class="v-modes"><button class="seg ' + (V.mode === 'card' ? 'on' : '') + '" data-act="vMode" data-v="card">단어 카드</button><button class="seg ' + (V.mode === 'quiz' ? 'on' : '') + '" data-act="vMode" data-v="quiz">퀴즈</button></div>';
+  if (!W.length) return '<section class="vocab"><p class="muted" style="text-align:center;padding:30px 10px">No words yet.</p></section>';
+  let h = '<section class="vocab"><div class="v-head"><h2 class="jua">' + esc(data.vocab.title || 'This Week\'s Words') + '</h2><span class="muted" style="font-size:14px;font-weight:500">' + W.length + ' words</span></div>' +
+    '<div class="v-modes"><button class="seg ' + (V.mode === 'card' ? 'on' : '') + '" data-act="vMode" data-v="card">Word Cards</button><button class="seg ' + (V.mode === 'quiz' ? 'on' : '') + '" data-act="vMode" data-v="quiz">Quiz</button></div>';
   if (V.mode === 'quiz') return h + quizHTML() + '</section>';
   const w = W[V.i];
   h += '<div class="v-card' + (V.flip ? ' flip' : '') + '" data-act="vFlip"><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>' + (w.pos ? '<span class="tag v-pos">' + esc(w.pos) + '</span>' : '');
-  if (!V.flip) h += '<div class="v-hint">눌러서 뜻 보기</div>';
+  if (!V.flip) h += '<div class="v-hint">Tap to see the meaning</div>';
   else {
-    h += '<div class="v-mean">' + esc(w.meaning || '뜻이 없어요') + '</div>';
-    if (w.example) h += '<div class="v-ex"><div>' + exHTML(w) + '</div>' + spkBtn(w.example, '예문 듣기') + '</div>';
-    if (w.syn.length) h += '<div class="v-rel"><b>비슷한 말</b>' + chips(w.syn, 'syn') + '</div>';
-    if (w.ant.length) h += '<div class="v-rel"><b>반대말</b>' + chips(w.ant, 'ant') + '</div>';
+    h += '<div class="v-mean">' + esc(w.meaning || '—') + '</div>';
+    if (w.example) h += '<div class="v-ex"><div>' + exHTML(w) + '</div>' + spkBtn(w.example, 'Listen to the sentence') + '</div>';
+    if (w.syn.length) h += '<div class="v-rel"><b>Synonyms</b>' + chips(w.syn, 'syn') + '</div>';
+    if (w.ant.length) h += '<div class="v-rel"><b>Antonyms</b>' + chips(w.ant, 'ant') + '</div>';
   }
-  h += '</div><div class="v-nav"><button class="btn" data-act="vGo" data-v="-1"' + (V.i ? '' : ' disabled') + '>◀ 이전</button><span class="jua">' + (V.i + 1) + ' / ' + W.length + '</span><button class="btn" data-act="vGo" data-v="1"' + (V.i < W.length - 1 ? '' : ' disabled') + '>다음 ▶</button></div>';
+  h += '</div><div class="v-nav"><button class="btn" data-act="vGo" data-v="-1"' + (V.i ? '' : ' disabled') + '>◀ Back</button><span class="jua">' + (V.i + 1) + ' / ' + W.length + '</span><button class="btn" data-act="vGo" data-v="1"' + (V.i < W.length - 1 ? '' : ' disabled') + '>Next ▶</button></div>';
   h += '<div class="v-list">' + W.map((x, i) => '<button class="v-li' + (i === V.i ? ' on' : '') + '" data-act="vJump" data-v="' + i + '">' + esc(x.word) + '</button>').join('') + '</div>';
   return h + '</section>';
 }
@@ -628,50 +630,50 @@ function makeQuiz(onlyIdx) {
 }
 function quizHTML() {
   const V = ui.vocab; const W = data.vocab.words;
-  if (W.length < 2) return '<p class="muted" style="text-align:center">단어가 2개 이상이면 퀴즈를 할 수 있어요.</p>';
+  if (W.length < 2) return '<p class="muted" style="text-align:center">Add at least 2 words to play the quiz.</p>';
   if (!V.quiz) V.quiz = makeQuiz();
   const Q = V.quiz;
   if (Q.n >= Q.qs.length) {
     const all = Q.score === Q.qs.length;
-    let h = '<div class="v-result">' + squirrelSVG(110, all ? true : Q.score / Q.qs.length >= 0.6 ? 'hop' : 'pant', false) + '<div class="jua" style="font-size:30px">' + Q.qs.length + '문제 중 ' + Q.score + '개 맞혔어요!</div><p class="muted" style="margin:0;font-size:17px">' + (all ? '모두 맞혔어요! 정말 최고야!' : Q.score / Q.qs.length >= 0.6 ? '잘했어요! 틀린 것만 다시 해 볼까?' : '조금만 더 연습하면 다 맞힐 수 있어!') + '</p>';
+    let h = '<div class="v-result">' + squirrelSVG(110, all ? true : Q.score / Q.qs.length >= 0.6 ? 'hop' : 'pant', false) + '<div class="jua" style="font-size:30px">' + 'You got ' + Q.score + ' out of ' + Q.qs.length + '!</div><p class="muted" style="margin:0;font-size:17px">' + (all ? 'Perfect! You are amazing!' : Q.score / Q.qs.length >= 0.6 ? 'Great job! Try the missed words again?' : 'Keep practicing. You can do it!') + '</p>';
     if (Q.wrong.length) h += '<div class="v-wrong">' + Q.wrong.map((i) => '<div><b>' + esc(W[i] ? W[i].word : '') + '</b> ' + esc(W[i] ? W[i].meaning : '') + '</div>').join('') + '</div>';
-    h += '<div class="row2" style="width:100%">' + (Q.wrong.length ? '<button class="btn" data-act="vQuizAgain" data-v="wrong">틀린 것만 다시</button>' : '') + '<button class="btn primary" data-act="vQuizAgain" data-v="all">새 퀴즈</button></div></div>';
+    h += '<div class="row2" style="width:100%">' + (Q.wrong.length ? '<button class="btn" data-act="vQuizAgain" data-v="wrong">Try Missed Words</button>' : '') + '<button class="btn primary" data-act="vQuizAgain" data-v="all">New Quiz</button></div></div>';
     return h;
   }
   const q = Q.qs[Q.n]; const w = W[q.i]; if (!w) { V.quiz = null; return quizHTML(); }
-  let h = '<div class="v-qhead"><span>' + (Q.n + 1) + ' / ' + Q.qs.length + '</span><span>맞힌 개수 ' + Q.score + '</span></div><div class="v-q">';
-  if (q.type === 'mean') h += '<div class="v-qlabel">이 단어의 뜻은?</div><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>';
-  else if (q.type === 'word') h += '<div class="v-qlabel">이 뜻의 영어 단어는?</div><div class="v-mean">' + esc(w.meaning) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div>';
-  else h += '<div class="v-qlabel">빈칸에 들어갈 단어는?</div><div class="v-ex q">' + exHTML(w, q.picked == null) + '</div>';
-  h += '</div><div class="v-opts">';
+  let h = '<div class="v-qhead"><span>' + (Q.n + 1) + ' / ' + Q.qs.length + '</span><span>Score ' + Q.score + '</span></div><div class="v-q">';
+  if (q.type === 'mean') h += '<div class="v-qlabel">What does this word mean?</div><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>';
+  else if (q.type === 'word') h += '<div class="v-qlabel">Which word matches this meaning?</div><div class="v-mean">' + esc(w.meaning) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div>';
+  else h += '<div class="v-qlabel">Fill in the blank!</div><div class="v-ex q">' + exHTML(w, q.picked == null) + '</div>';
+  h += '</div><div class="v-opts' + (q.type === 'mean' ? ' one' : '') + '">';
   q.opts.forEach((j) => {
     const label = q.type === 'mean' ? W[j].meaning : W[j].word;
     const cls = q.picked == null ? '' : j === q.i ? ' right' : j === q.picked ? ' wrong' : ' dim';
     h += '<button class="v-opt' + (q.type === 'mean' ? '' : ' en') + cls + '" data-act="vPick" data-v="' + j + '"' + (q.picked != null ? ' disabled' : '') + '>' + esc(label) + '</button>';
   });
   h += '</div>';
-  if (q.picked != null) h += '<div class="v-fb ' + (q.picked === q.i ? 'ok' : 'no') + '">' + (q.picked === q.i ? '딩동댕! 맞았어요 🎉' : '아쉬워요! 정답은 <b>' + esc(q.type === 'mean' ? w.meaning : w.word) + '</b>') + '</div><button class="btn primary" style="width:100%" data-act="vNext">' + (Q.n + 1 < Q.qs.length ? '다음 문제' : '결과 보기') + '</button>';
+  if (q.picked != null) h += '<div class="v-fb ' + (q.picked === q.i ? 'ok' : 'no') + '">' + (q.picked === q.i ? 'Correct! 🎉' : 'Oops! The answer is <b>' + esc(q.type === 'mean' ? w.meaning : w.word) + '</b>') + '</div><button class="btn primary" style="width:100%" data-act="vNext">' + (Q.n + 1 < Q.qs.length ? 'Next Question' : 'See My Score') + '</button>';
   return h;
 }
 function parentWordsHTML() {
   const W = data.vocab.words;
-  let h = '<div class="box"><h3>단어 시험 제목</h3><div class="row2"><input id="vTitle" type="text" maxlength="30" value="' + esc(data.vocab.title) + '" placeholder="예: 12월 3주 단어 시험" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px"><button class="btn" data-act="vSetTitle">저장</button></div></div>';
-  if (!W.length) h += '<p class="muted" style="margin:4px 0;font-size:15px">이번 주 단어를 넣으면 아이 탭에 "영어 단어"가 생겨요. 단어 카드와 퀴즈로 연습해요.</p>';
+  let h = '<div class="box"><h3>단어 시험 제목</h3><div class="row2"><input id="vTitle" type="text" maxlength="30" value="' + esc(data.vocab.title) + '" placeholder="예: Week 3 Word Test" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px"><button class="btn" data-act="vSetTitle">저장</button></div></div>';
+  if (!W.length) h += '<p class="muted" style="margin:4px 0;font-size:15px">이번 주 단어를 넣으면 아이 탭에 "영어 단어"가 생겨요. 아이 화면은 모두 영어로 나오고, 단어 카드와 퀴즈로 연습해요.</p>';
   W.forEach((w) => {
     h += '<div class="item"><div class="body"><div class="name">' + esc(w.word) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div><div class="desc">' + esc([w.meaning, w.example ? '예문 있음' : '', w.syn.length ? '유의어 ' + w.syn.length : '', w.ant.length ? '반의어 ' + w.ant.length : ''].filter(Boolean).join(' · ')) + '</div></div>' +
       '<button class="mini" data-act="editV" data-v="' + w.id + '">수정</button><button class="mini del" data-act="delV" data-v="' + w.id + '">삭제</button></div>';
   });
   h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>';
-  h += '<div class="box"><h3>한 번에 넣기</h3><p>정리된 단어 글을 붙여넣어요. 한 줄에 하나씩 "단어 | 품사 | 뜻 | 예문 | 유의어, … | 반의어, …" 모양도 돼요.</p>' +
-    '<textarea id="vocabPaste" placeholder="apple | 명사 | 사과 | I ate an apple. | fruit |"></textarea>' +
+  h += '<div class="box"><h3>한 번에 넣기</h3><p>정리된 단어 글을 붙여넣어요. 한 줄에 하나씩 "단어 | 품사 | 뜻(영어) | 예문 | 유의어, … | 반의어, …" 모양도 돼요.</p>' +
+    '<textarea id="vocabPaste" placeholder="brave | adjective | not afraid | The brave boy saved the cat. | bold | afraid"></textarea>' +
     '<div class="row2"><button class="btn" data-act="vPaste" data-v="add">지금 단어에 더하기</button><button class="btn primary" data-act="vPaste" data-v="replace">새 단어로 바꾸기</button></div></div>';
   if (W.length) h += '<button class="textdel" data-act="vClear">단어 모두 지우기</button>';
   return h;
 }
 function vocabFormHTML(f) {
   return '<label class="f">영어 단어<input id="f_word" type="text" maxlength="40" autocapitalize="off" autocorrect="off" spellcheck="false" value="' + esc(f.word) + '" placeholder="예: brave"></label>' +
-    '<div class="row2"><label class="f" style="flex:0 0 110px">품사<select id="f_pos"><option value="">-</option>' + POS.map((p) => '<option' + (f.pos === p ? ' selected' : '') + '>' + p + '</option>').join('') + (f.pos && !POS.includes(f.pos) ? '<option selected>' + esc(f.pos) + '</option>' : '') + '</select></label>' +
-    '<label class="f">뜻<input id="f_meaning" type="text" maxlength="80" value="' + esc(f.meaning) + '" placeholder="예: 용감한"></label></div>' +
+    '<div class="row2"><label class="f" style="flex:0 0 130px">품사<select id="f_pos"><option value="">-</option>' + POS.map((p) => '<option' + (f.pos === p ? ' selected' : '') + '>' + p + '</option>').join('') + (f.pos && !POS.includes(f.pos) ? '<option selected>' + esc(f.pos) + '</option>' : '') + '</select></label>' +
+    '<label class="f">뜻 (영어로)<input id="f_meaning" type="text" maxlength="120" autocapitalize="off" value="' + esc(f.meaning) + '" placeholder="예: not afraid of danger"></label></div>' +
     '<label class="f">예문<textarea id="f_example" maxlength="240" placeholder="예: The brave boy saved the cat.">' + esc(f.example) + '</textarea></label>' +
     '<label class="f">비슷한 말 (쉼표로 나눠요)<input id="f_syn" type="text" autocapitalize="off" value="' + esc(f.syn.join(', ')) + '" placeholder="예: bold, fearless"></label>' +
     '<label class="f">반대말 (쉼표로 나눠요)<input id="f_ant" type="text" autocapitalize="off" value="' + esc(f.ant.join(', ')) + '" placeholder="예: afraid"></label>';

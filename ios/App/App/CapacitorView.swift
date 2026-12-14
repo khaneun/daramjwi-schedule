@@ -172,13 +172,20 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCe
 
 /// 영어 단어 읽어 주기. 아이폰 음성(AVSpeechSynthesizer)으로, 무음 모드에서도 들려요.
 @objc(SpeakPlugin)
-public class SpeakPlugin: CAPPlugin, CAPBridgedPlugin {
+public class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelegate {
     public let identifier = "SpeakPlugin"
     public let jsName = "Speak"
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "say", returnType: CAPPluginReturnPromise)
     ]
     private let synth = AVSpeechSynthesizer()
+
+    override public func load() { synth.delegate = self }
+
+    // 다 읽으면 다른 앱 소리를 원래대로 돌려요.
+    public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        if !synthesizer.isSpeaking { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+    }
 
     @objc func say(_ call: CAPPluginCall) {
         let text = call.getString("text") ?? ""

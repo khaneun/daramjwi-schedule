@@ -172,7 +172,7 @@ def screenshots():
         call('PATCH', f'/v1/appScreenshots/{sc["id"]}', {'data': {'type': 'appScreenshots', 'id': sc['id'],
              'attributes': {'uploaded': True, 'sourceFileChecksum': hashlib.md5(data).hexdigest()}}})
         print('   올림:', name)
-step('스크린샷 4장(6.9인치)', screenshots)
+step('스크린샷(6.9인치)', screenshots)
 
 def review():
     attrs = {'demoAccountRequired': False, 'notes': L['reviewNotes']}

@@ -1,7 +1,6 @@
 import SwiftUI
 import Capacitor
 import UserNotifications
-import DeviceCheck
 #if canImport(AlarmKit)
 import AlarmKit
 #endif
@@ -18,7 +17,6 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LeaveAlarmPlugin())
-        bridge?.registerPluginInstance(DeviceCheckPlugin())
     }
 }
 
@@ -170,28 +168,3 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCe
     }
 }
 
-
-/// 이 아이폰이 진짜 다람쥐스케줄 앱인지 Apple이 확인해 주는 토큰(DeviceCheck).
-/// Firebase App Check가 이 토큰을 받아야 사진 단어 정리(Gemini)를 쓸 수 있어요.
-@objc(DeviceCheckPlugin)
-public class DeviceCheckPlugin: CAPPlugin, CAPBridgedPlugin {
-    public let identifier = "DeviceCheckPlugin"
-    public let jsName = "DeviceCheck"
-    public let pluginMethods: [CAPPluginMethod] = [
-        CAPPluginMethod(name: "token", returnType: CAPPluginReturnPromise)
-    ]
-
-    @objc func token(_ call: CAPPluginCall) {
-        guard DCDevice.current.isSupported else {
-            call.resolve(["ok": false, "error": "이 기기에서는 DeviceCheck를 쓸 수 없어요"])
-            return
-        }
-        DCDevice.current.generateToken { data, error in
-            if let data = data {
-                call.resolve(["ok": true, "token": data.base64EncodedString()])
-            } else {
-                call.resolve(["ok": false, "error": error?.localizedDescription ?? "토큰을 만들지 못했어요"])
-            }
-        }
-    }
-}

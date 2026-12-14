@@ -298,7 +298,3 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-mean { font-family: -apple-system, system-ui, sans-serif; font-size: 21px; line-height: 1.35; }
 .vocab .v-qhead, .vocab .v-hint, .vocab .v-rel b, .vocab .v-fb, .vocab .v-result .jua, .vocab .v-result p, .vocab .v-modes .seg, .vocab .v-nav .btn, .vocab .v-head h2 { font-family: -apple-system, system-ui, sans-serif; }
 .vocab, .vocab button, .vocab .jua { font-family: -apple-system, system-ui, sans-serif; }
-.scan-list { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; }
-.scan-w { background: #F7F4EF; border-radius: 12px; padding: 8px 10px; font-family: -apple-system, system-ui, sans-serif; font-size: 15px; display: flex; flex-direction: column; gap: 2px; }
-.scan-w b { font-size: 18px; }
-.scan-w .v-pos { align-self: flex-start; }

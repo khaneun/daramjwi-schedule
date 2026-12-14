@@ -658,7 +658,7 @@ function quizHTML() {
 /* ---------- 시험지 사진 → 단어 정리 (Firebase AI Logic · Gemini 무료 등급) ----------
    아이폰 앱에서만: Apple DeviceCheck → Firebase App Check 토큰 → Gemini.
    아래 값은 비밀이 아닌 앱 식별 정보예요(GoogleService-Info.plist). 보호는 App Check가 해요. */
-const AI_CFG = { apiKey: '', projectId: 'squirrel-schedule', projectNumber: '669084512604', appId: '1:669084512604:ios:fa5393e9064085d1db5199', model: 'gemini-3.8-flash' };
+const AI_CFG = { apiKey: '__FIREBASE_IOS_API_KEY__', projectId: 'squirrel-schedule', projectNumber: '669084512604', appId: '1:669084512604:ios:fa5393e9064085d1db5199', model: 'gemini-3.8-flash' };
 const SCAN_PROMPT = [
   'You help a Korean elementary school student (about 9 years old) study for a weekly English vocabulary test.',
   'You will get a photo of the test sheet or word list. Read every target vocabulary word on it and return JSON that matches the schema.',
@@ -686,7 +686,7 @@ const SCAN_SCHEMA = {
     }, required: ['word', 'pos', 'meaning', 'example', 'exWord', 'syn', 'ant'] } }
   }, required: ['title', 'words']
 };
-const scanReady = () => !!(AI_CFG.apiKey && AI_CFG.appId && AI_CFG.projectNumber && nativeAlarm());
+const scanReady = () => !!(AI_CFG.apiKey && !AI_CFG.apiKey.startsWith('__') && AI_CFG.appId && AI_CFG.projectNumber && nativeAlarm());
 let appCheck = null;
 async function appCheckToken() {
   if (appCheck && appCheck.exp > Date.now() + 60000) return appCheck.token;

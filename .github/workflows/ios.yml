@@ -19,6 +19,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
       ASC_KEY_BASE64: ${{ secrets.APP_STORE_CONNECT_KEY_BASE64 }}
       TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      FIREBASE_IOS_API_KEY: ${{ secrets.FIREBASE_IOS_API_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -30,6 +31,8 @@ jobs:
         run: |
           npm ci
           node scripts/copy-web.js
+          # 사진 단어 정리용 Firebase iOS API 키는 공개 저장소에 두지 않고 Secret에서 넣어요.
+          if [ -n "$FIREBASE_IOS_API_KEY" ]; then sed -i.bak "s/__FIREBASE_IOS_API_KEY__/$FIREBASE_IOS_API_KEY/" www/app.js && rm -f www/app.js.bak; else echo "::warning::FIREBASE_IOS_API_KEY Secret이 없어서 사진 단어 정리는 꺼져요"; fi
           npx cap sync ios
           # 웹사이트(GitHub Pages)가 링크 파일을 못 올려서, 링크는 저장소에 두지 않고 여기서 만들어요.
           mkdir -p ios/App/CapApp-SPM/symlinks

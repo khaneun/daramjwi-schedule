@@ -179,7 +179,7 @@ async function pull(force) {
     return false;
   } catch (e) { sync.status = 'off'; return false; } finally { sync.busy = false; }
 }
-const idle = () => !ui.form && !ui.memo && !ui.sel && !ui.celebrate && !drag && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
+const idle = () => !ui.form && !ui.scan && !ui.memo && !ui.sel && !ui.celebrate && !drag && !(document.activeElement && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName));
 async function pullAndRender() { if (await pull()) { rollWeek(); if (idle()) render(); } }
 
 let data = load();
@@ -655,6 +655,98 @@ function quizHTML() {
   if (q.picked != null) h += '<div class="v-fb ' + (q.picked === q.i ? 'ok' : 'no') + '">' + (q.picked === q.i ? 'Correct! 🎉' : 'Oops! The answer is <b>' + esc(q.type === 'mean' ? w.meaning : w.word) + '</b>') + '</div><button class="btn primary" style="width:100%" data-act="vNext">' + (Q.n + 1 < Q.qs.length ? 'Next Question' : 'See My Score') + '</button>';
   return h;
 }
+/* ---------- 시험지 사진 → 단어 정리 (Firebase AI Logic · Gemini 무료 등급) ----------
+   아이폰 앱에서만: Apple DeviceCheck → Firebase App Check 토큰 → Gemini.
+   아래 값은 비밀이 아닌 앱 식별 정보예요(GoogleService-Info.plist). 보호는 App Check가 해요. */
+const AI_CFG = { apiKey: '', projectId: 'squirrel-schedule', projectNumber: '', appId: '', model: 'gemini-3.8-flash' };
+const SCAN_PROMPT = [
+  'You help a Korean elementary school student (about 9 years old) study for a weekly English vocabulary test.',
+  'You will get a photo of the test sheet or word list. Read every target vocabulary word on it and return JSON that matches the schema.',
+  '',
+  'Rules:',
+  '- Include each target vocabulary word once, in the same order as on the sheet. Skip headings, instructions, numbers, dates, scores, names of people or schools, and any handwriting that is not part of the word list.',
+  '- word: the word or phrase exactly as printed (base form, same spelling).',
+  '- pos: part of speech as used on the sheet, lowercase English, one of: noun, verb, adjective, adverb, preposition, conjunction, pronoun, interjection, phrase. Convert marks like "n.", "v.", "adj." or Korean labels (명사, 동사, 형용사, 부사) to these words.',
+  '- meaning: a short, simple English definition (at most about 12 words) that a 9-year-old can understand, for the sense used on the sheet. If the sheet has an English definition, use it (shorten it if long). If the sheet only has a Korean meaning, express that same meaning as a simple English definition.',
+  '- example: copy the example sentence for that word from the sheet EXACTLY, character for character (same words, capitalization and punctuation). Do not fix, shorten, or invent sentences. If the sentence has a blank for the word, fill the blank with the correct form of the word. If the sheet has no example sentence for the word, use an empty string.',
+  '- exWord: the exact form of the word as it appears in the example (for example "gathered" for "gather"). Empty string if there is no example.',
+  '- syn: 1 to 3 common, easy synonyms with the same part of speech and sense. Empty list if none fits well.',
+  '- ant: 0 to 2 common, easy antonyms. Use an empty list when there is no natural antonym; do not force one.',
+  '- title: the test title if printed (like "Unit 5" or "Week 3 Test"), in English, without any person or school name. Otherwise an empty string.',
+  '- Never write Korean anywhere in the output. Everything must be English.',
+  '- Keep all content child-appropriate.',
+  '- If there is no readable vocabulary list in the image, return {"title": "", "words": []}.'
+].join('\n');
+const SCAN_SCHEMA = {
+  type: 'OBJECT', properties: {
+    title: { type: 'STRING' },
+    words: { type: 'ARRAY', items: { type: 'OBJECT', properties: {
+      word: { type: 'STRING' }, pos: { type: 'STRING' }, meaning: { type: 'STRING' }, example: { type: 'STRING' }, exWord: { type: 'STRING' },
+      syn: { type: 'ARRAY', items: { type: 'STRING' } }, ant: { type: 'ARRAY', items: { type: 'STRING' } }
+    }, required: ['word', 'pos', 'meaning', 'example', 'exWord', 'syn', 'ant'] } }
+  }, required: ['title', 'words']
+};
+const scanReady = () => !!(AI_CFG.apiKey && AI_CFG.appId && AI_CFG.projectNumber && nativeAlarm());
+let appCheck = null;
+async function appCheckToken() {
+  if (appCheck && appCheck.exp > Date.now() + 60000) return appCheck.token;
+  const r = await window.Capacitor.nativePromise('DeviceCheck', 'token', {});
+  if (!r || !r.ok) throw new Error((r && r.error) || '기기 확인 실패');
+  const res = await fetch('https://firebaseappcheck.googleapis.com/v1/projects/' + AI_CFG.projectNumber + '/apps/' + AI_CFG.appId + ':exchangeDeviceCheckToken?key=' + AI_CFG.apiKey,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceToken: r.token }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.token) throw new Error('App Check ' + res.status + (j.error && j.error.message ? ': ' + j.error.message : ''));
+  appCheck = { token: j.token, exp: Date.now() + (parseFloat(j.ttl) || 3600) * 1000 };
+  return j.token;
+}
+function shrinkImage(file, max) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, (max || 1600) / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+      ok(c.toDataURL('image/jpeg', 0.85).split(',')[1]);
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('사진을 열 수 없어요')); };
+    img.src = url;
+  });
+}
+async function scanWords(b64) {
+  const tok = await appCheckToken();
+  const res = await fetch('https://firebasevertexai.googleapis.com/v1beta/projects/' + AI_CFG.projectId + '/models/' + AI_CFG.model + ':generateContent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_CFG.apiKey, 'X-Firebase-AppCheck': tok },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: SCAN_PROMPT }] }, contents: [{ role: 'user', parts: [{ inlineData: { mimeType: 'image/jpeg', data: b64 } }, { text: 'Make the word list from this vocabulary test sheet.' }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json', responseSchema: SCAN_SCHEMA } })
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((res.status === 429 ? '오늘 무료 사용량을 다 썼어요. 내일 다시 해 주세요. ' : '') + 'Gemini ' + res.status + (j.error && j.error.message ? ': ' + j.error.message : ''));
+  const text = (((j.candidates || [])[0] || {}).content || {}).parts ? j.candidates[0].content.parts.map((p) => p.text || '').join('') : '';
+  let o; try { o = JSON.parse(text); } catch (e) { throw new Error('결과를 읽지 못했어요'); }
+  return normVocab(o);
+}
+async function startScan(file) {
+  if (!file) return;
+  ui.scan = { status: 'busy' }; render();
+  try { const b64 = await shrinkImage(file, 1600); const v = await scanWords(b64); ui.scan = v.words.length ? { status: 'done', vocab: v } : { status: 'error', error: '사진에서 단어를 찾지 못했어요. 시험지가 잘 보이게 다시 찍어 주세요.' }; }
+  catch (e) { ui.scan = { status: 'error', error: String(e && e.message || e) }; }
+  render();
+}
+function scanBoxHTML() {
+  let h = '<div class="box"><h3>📷 시험지 사진으로 넣기</h3><p>단어 시험지를 찍으면 단어, 품사, 영어 뜻, 예문(사진 그대로), 비슷한 말·반대말을 정리해 줘요. 시험지에 이름이 있으면 가리고 찍어 주세요.</p>';
+  if (!nativeAlarm()) return h + '<p class="muted" style="font-size:14px">아이폰 앱에서 쓸 수 있어요.</p></div>';
+  if (!scanReady()) return h + '<p class="muted" style="font-size:14px">아직 준비 중이에요.</p></div>';
+  return h + '<label class="btn primary" style="display:flex;align-items:center;justify-content:center">사진 찍기 · 고르기<input id="scanFile" type="file" accept="image/*" style="display:none"></label></div>';
+}
+function scanOverlayHTML() {
+  const S = ui.scan; if (!S) return '';
+  if (S.status === 'busy') return '<div class="overlay" style="align-items:center"><div class="sheet" style="border-radius:28px;margin:20px;align-items:center;text-align:center">' + squirrelSVG(100, 'hop', false) + '<div class="jua" style="font-size:24px">다람쥐가 단어를 읽고 있어요…</div><p class="muted" style="margin:0">10~30초쯤 걸려요.</p></div></div>';
+  if (S.status === 'error') return '<div class="overlay" style="align-items:center"><div class="sheet" style="border-radius:28px;margin:20px"><h2 class="jua">정리하지 못했어요</h2><p class="muted" style="margin:0;font-size:15px;overflow-wrap:anywhere">' + esc(S.error) + '</p><button class="btn primary" data-act="scanClose">닫기</button></div></div>';
+  const V = S.vocab;
+  let h = '<div class="overlay"><div class="sheet"><h2 class="jua">단어 ' + V.words.length + '개를 찾았어요</h2>' + (V.title ? '<div class="muted" style="font-size:15px">제목: ' + esc(V.title) + '</div>' : '') + '<div class="scan-list">';
+  V.words.forEach((w) => { h += '<div class="scan-w"><b>' + esc(w.word) + '</b> <span class="tag v-pos">' + esc(w.pos) + '</span><div>' + esc(w.meaning) + '</div>' + (w.example ? '<div class="muted">' + exHTML(w) + '</div>' : '') + ((w.syn.length || w.ant.length) ? '<div class="muted" style="font-size:13px">' + esc([w.syn.length ? '= ' + w.syn.join(', ') : '', w.ant.length ? '↔ ' + w.ant.join(', ') : ''].filter(Boolean).join('  ')) + '</div>' : '') + '</div>'; });
+  h += '</div><p class="muted" style="margin:0;font-size:14px">틀린 곳은 넣은 뒤 단어마다 "수정"으로 고칠 수 있어요.</p><div class="row2"><button class="btn" data-act="scanApply" data-v="add">지금 단어에 더하기</button><button class="btn primary" data-act="scanApply" data-v="replace">새 단어로 바꾸기</button></div><button class="btn ghostbtn" data-act="scanClose">취소</button></div></div>';
+  return h;
+}
 function parentWordsHTML() {
   const W = data.vocab.words;
   let h = '<div class="box"><h3>단어 시험 제목</h3><div class="row2"><input id="vTitle" type="text" maxlength="30" value="' + esc(data.vocab.title) + '" placeholder="예: Week 3 Word Test" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px"><button class="btn" data-act="vSetTitle">저장</button></div></div>';
@@ -663,7 +755,7 @@ function parentWordsHTML() {
     h += '<div class="item"><div class="body"><div class="name">' + esc(w.word) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div><div class="desc">' + esc([w.meaning, w.example ? '예문 있음' : '', w.syn.length ? '유의어 ' + w.syn.length : '', w.ant.length ? '반의어 ' + w.ant.length : ''].filter(Boolean).join(' · ')) + '</div></div>' +
       '<button class="mini" data-act="editV" data-v="' + w.id + '">수정</button><button class="mini del" data-act="delV" data-v="' + w.id + '">삭제</button></div>';
   });
-  h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>';
+  h += '<button class="btn dashed" data-act="addV">+ 단어 추가</button>' + scanBoxHTML();
   h += '<div class="box"><h3>한 번에 넣기</h3><p>정리된 단어 글을 붙여넣어요. 한 줄에 하나씩 "단어 | 품사 | 뜻(영어) | 예문 | 유의어, … | 반의어, …" 모양도 돼요.</p>' +
     '<textarea id="vocabPaste" placeholder="brave | adjective | not afraid | The brave boy saved the cat. | bold | afraid"></textarea>' +
     '<div class="row2"><button class="btn" data-act="vPaste" data-v="add">지금 단어에 더하기</button><button class="btn primary" data-act="vPaste" data-v="replace">새 단어로 바꾸기</button></div></div>';
@@ -831,6 +923,7 @@ function overlaysHTML() {
       '<p class="muted" style="margin:0;font-size:17px">' + (all ? '도토리 5개가 모여서 큰 도토리 ' + (n / 5) + '개가 됐어요. 다람쥐가 정말 행복해요!' : '숙제를 다 했어요. 이번 달 도토리 ' + n + '개예요!') + '</p>' +
       '<button class="btn primary" style="width:100%;margin-top:8px" data-act="closeCele">좋아요!</button></div></div>';
   }
+  h += scanOverlayHTML();
   if (ui.toast) h += '<div class="toast" role="status">' + esc(ui.toast) + '</div>';
   return h;
 }
@@ -848,6 +941,7 @@ function render() {
   else main = parentHTML();
   app.innerHTML = main + navHTML() + overlaysHTML();
   const imp = document.getElementById('importFile');
+  const sf = document.getElementById('scanFile'); if (sf) sf.addEventListener('change', () => { const f = sf.files && sf.files[0]; sf.value = ''; startScan(f); });
   const km = document.getElementById('kidModeChk'); if (km) km.addEventListener('change', () => act.setKidMode(km.checked));
   const fi = document.getElementById('f_icon'); if (fi) fi.addEventListener('input', () => { if (fi.isComposing) return; const g = graphemes(fi.value.trim()); if (g.length > 1) fi.value = g[g.length - 1]; });
   const hgc = document.getElementById('homeGapChk'); if (hgc) hgc.addEventListener('change', () => { const k = ui.pDay || 'mon'; data.schedule.homeGap = data.schedule.homeGap || {}; if (hgc.checked) delete data.schedule.homeGap[k]; else data.schedule.homeGap[k] = false; save(); render(); });
@@ -995,6 +1089,13 @@ const act = {
     if (v === 'replace') { if (data.vocab.words.length && !confirm('지금 단어 ' + data.vocab.words.length + '개를 지우고 새 단어 ' + got.words.length + '개로 바꿀까요?')) return; data.vocab = { title: got.title || data.vocab.title, words: got.words }; }
     else data.vocab = normVocab({ title: data.vocab.title || got.title, words: data.vocab.words.concat(got.words) });
     ui.vocab = null; save(); render(); toast('단어 ' + got.words.length + '개를 넣었어요');
+  },
+  scanClose: () => { ui.scan = null; render(); },
+  scanApply: (v) => {
+    const S = ui.scan; if (!S || !S.vocab) return; const got = S.vocab;
+    if (v === 'replace') { if (data.vocab.words.length && !confirm('지금 단어 ' + data.vocab.words.length + '개를 지우고 새 단어 ' + got.words.length + '개로 바꿀까요?')) return; data.vocab = { title: got.title || data.vocab.title, words: got.words }; }
+    else data.vocab = normVocab({ title: data.vocab.title || got.title, words: data.vocab.words.concat(got.words) });
+    ui.scan = null; ui.vocab = null; save(); render(); toast('단어 ' + got.words.length + '개를 넣었어요');
   },
   vClear: () => { if (!confirm('단어를 모두 지울까요?')) return; data.vocab = { title: '', words: [] }; ui.vocab = null; if (ui.kidTab === 'words') ui.kidTab = 'now'; save(); render(); },
   setName: () => { data.settings.kidName = field('kidName').slice(0, 20); save(); toast('이름을 저장했어요'); },

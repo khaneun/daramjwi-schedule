@@ -1,6 +1,7 @@
 import SwiftUI
 import Capacitor
 import UserNotifications
+import AVFoundation
 #if canImport(AlarmKit)
 import AlarmKit
 #endif
@@ -17,6 +18,7 @@ public struct CapacitorView: UIViewControllerRepresentable {
 class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LeaveAlarmPlugin())
+        bridge?.registerPluginInstance(SpeakPlugin())
     }
 }
 
@@ -168,3 +170,34 @@ public class LeaveAlarmPlugin: CAPPlugin, CAPBridgedPlugin, UNUserNotificationCe
     }
 }
 
+/// 영어 단어 읽어 주기. 아이폰 음성(AVSpeechSynthesizer)으로, 무음 모드에서도 들려요.
+@objc(SpeakPlugin)
+public class SpeakPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "SpeakPlugin"
+    public let jsName = "Speak"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "say", returnType: CAPPluginReturnPromise)
+    ]
+    private let synth = AVSpeechSynthesizer()
+
+    @objc func say(_ call: CAPPluginCall) {
+        let text = call.getString("text") ?? ""
+        let rate = Float(call.getDouble("rate") ?? 0.42)
+        DispatchQueue.main.async {
+            if text.isEmpty { call.resolve(["ok": false]); return }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(.playback, mode: .spokenAudio, options: [.duckOthers])
+                try session.setActive(true)
+            } catch {
+                // 소리 설정을 못 해도 읽기는 시도해요.
+            }
+            if self.synth.isSpeaking { self.synth.stopSpeaking(at: .immediate) }
+            let u = AVSpeechUtterance(string: text)
+            u.voice = AVSpeechSynthesisVoice(language: "en-US")
+            u.rate = rate
+            self.synth.speak(u)
+            call.resolve(["ok": true])
+        }
+    }
+}

@@ -594,9 +594,10 @@ function exHTML(w, blank) {
   const r = findInEx(w); if (!r) return esc(w.example);
   return esc(w.example.slice(0, r[0])) + (blank ? '<span class="v-blank">' + '&nbsp;'.repeat(8) + '</span>' : '<b class="v-hl">' + esc(w.example.slice(r[0], r[1])) + '</b>') + esc(w.example.slice(r[1]));
 }
-const canSpeak = () => typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+const canSpeak = () => nativeAlarm() || (typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined');
 function speak(text) {
   if (!canSpeak() || !text) return;
+  if (nativeAlarm()) { window.Capacitor.nativePromise('Speak', 'say', { text }).catch(() => {}); return; } // 아이폰 앱: 무음 모드에서도 들리게 아이폰 음성으로
   try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 0.85; const v = speechSynthesis.getVoices().find((x) => /^en[-_]US/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { /* 무시 */ }
 }
 const spkBtn = (text, label) => (canSpeak() ? '<button class="v-spk" data-act="vSpeak" data-v="' + esc(text) + '" aria-label="' + (label || '발음 듣기') + '">🔊</button>' : '');

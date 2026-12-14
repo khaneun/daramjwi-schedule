@@ -645,7 +645,7 @@ function quizHTML() {
   let h = '<div class="v-qhead"><span>' + (Q.n + 1) + ' / ' + Q.qs.length + '</span><span>Score ' + Q.score + '</span></div><div class="v-q">';
   if (q.type === 'mean') h += '<div class="v-qlabel">What does this word mean?</div><div class="v-top"><span class="v-word">' + esc(w.word) + '</span>' + spkBtn(w.word) + '</div>';
   else if (q.type === 'word') h += '<div class="v-qlabel">Which word matches this meaning?</div><div class="v-mean">' + esc(w.meaning) + (w.pos ? ' <span class="tag v-pos">' + esc(w.pos) + '</span>' : '') + '</div>';
-  else h += '<div class="v-qlabel">Fill in the blank!</div><div class="v-ex q">' + exHTML(w, q.picked == null) + '</div>';
+  else h += '<div class="v-qlabel">Fill in the blank!</div><div class="v-ex q"><div>' + exHTML(w, q.picked == null) + '</div></div>';
   h += '</div><div class="v-opts' + (q.type === 'mean' ? ' one' : '') + '">';
   q.opts.forEach((j) => {
     const label = q.type === 'mean' ? W[j].meaning : W[j].word;

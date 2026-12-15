@@ -1,7 +1,7 @@
 @font-face { font-family: 'Poor Story'; src: url(fonts/PoorStory-Regular.woff2) format('woff2'); font-weight: 400; font-display: swap; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; }
-body { background: #F7F4EF; color: #2A211B; font-family: 'Poor Story', -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; }
+body { background: #F7F4EF; color: #2A211B; font-family: 'Poor Story', -apple-system, system-ui, sans-serif; -webkit-text-size-adjust: 100%; overscroll-behavior-y: none; overflow-x: clip; }
 #bg { position: fixed; inset: 0; background: url(acorn-bg.svg) center top / 390px auto repeat; opacity: .45; z-index: 0; }
 #app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
 button { font-family: inherit; color: inherit; cursor: pointer; }

@@ -19,6 +19,24 @@ class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LeaveAlarmPlugin())
         bridge?.registerPluginInstance(SpeakPlugin())
+        // 화면이 확대된 채로 남지 않게: 확대 막기 + 키보드가 닫히면 원래 크기로
+        if let sv = webView?.scrollView {
+            sv.minimumZoomScale = 1
+            sv.maximumZoomScale = 1
+            sv.bouncesZoom = false
+            zoomWatch = sv.observe(\.zoomScale, options: [.new]) { sv, _ in
+                if abs(sv.zoomScale - 1) > 0.001 { DispatchQueue.main.async { sv.setZoomScale(1, animated: false) } }
+            }
+        }
+        NotificationCenter.default.addObserver(self, selector: #selector(resetZoom), name: UIResponder.keyboardDidHideNotification, object: nil)
+    }
+
+    private var zoomWatch: NSKeyValueObservation?
+
+    @objc private func resetZoom() {
+        guard let sv = webView?.scrollView else { return }
+        sv.setZoomScale(1, animated: true)
+        if sv.contentOffset.x != 0 { sv.setContentOffset(CGPoint(x: 0, y: sv.contentOffset.y), animated: true) }
     }
 }
 

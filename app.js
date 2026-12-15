@@ -301,7 +301,7 @@ function squirrelMood(now) {
   const list = hwList(day); const total = list.length;
   const done = list.filter((x) => x.status === 'done').length;
   if (!total) return 'rest';
-  if (stampEarned(day)) return 'cheer';
+  if (stamps()[day]) return 'cheer';
   if (done / total >= 0.5) return 'hop';
   if (done > 0) return 'pant';
   return 'ready';

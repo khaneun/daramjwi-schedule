@@ -5,7 +5,7 @@ body { background: #F7F4EF; color: #2A211B; font-family: 'Poor Story', -apple-sy
 #bg { position: fixed; inset: 0; background: url(acorn-bg.svg) center top / 390px auto repeat; opacity: .45; z-index: 0; }
 #app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; min-height: 100vh; padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
 button { font-family: inherit; color: inherit; cursor: pointer; }
-input, select { font-family: inherit; font-size: 18px; color: #2A211B; }
+input, select, textarea { font-family: inherit; font-size: 18px; color: #2A211B; }
 .jua { font-family: 'Poor Story', sans-serif; font-weight: 700; }
 .muted { color: #6B5E55; }
 
@@ -73,7 +73,7 @@ nav.tabs > div { display: flex; gap: 8px; width: 100%; max-width: 448px; margin:
 .btn.ghostbtn { border: none; background: transparent; color: #6B5E55; font-weight: 500; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: 15px; font-weight: 700; }
 label.f input, label.f select, label.f textarea { font-family: inherit; height: 44px; border: 1.5px solid #D9D0C4; border-radius: 12px; padding: 0 12px; background: #fff; width: 100%; }
-label.f textarea { height: 120px; padding: 10px 12px; font-size: 14px; font-family: ui-monospace, Menlo, monospace; }
+label.f textarea { height: 120px; padding: 10px 12px; font-size: 16px; font-family: ui-monospace, Menlo, monospace; }
 label.check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 700; }
 label.check input { width: 22px; height: 22px; }
 .row2 { display: flex; gap: 8px; }
@@ -251,8 +251,8 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-modes { display: flex; gap: 6px; }
 .v-card { background: #fff; border-radius: 22px; padding: 22px 18px; min-height: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; box-shadow: 0 4px 14px rgba(42,33,27,.08); border: 2px solid #F0E6D8; }
 .v-card.flip { background: #FFFBF2; justify-content: flex-start; }
-.v-top { display: flex; align-items: center; gap: 8px; justify-content: center; }
-.v-word { font-family: -apple-system, system-ui, sans-serif; font-size: 40px; font-weight: 800; letter-spacing: .5px; color: #2A211B; overflow-wrap: anywhere; }
+.v-top { display: flex; align-items: center; gap: 8px; justify-content: center; width: 100%; }
+.v-word { font-family: -apple-system, system-ui, sans-serif; font-size: 40px; font-weight: 800; letter-spacing: .5px; color: #2A211B; white-space: nowrap; min-width: 0; }
 .v-pos { background: #ECE6FA; color: #4B3A8C; }
 .v-hint { color: #A0907F; font-size: 15px; margin-top: 8px; }
 .v-mean { font-size: 26px; font-weight: 700; color: #8A4B1F; }
@@ -288,7 +288,7 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-result { background: #fff; border-radius: 22px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
 .v-wrong { width: 100%; background: #FFF6EE; border-radius: 14px; padding: 10px 12px; text-align: left; font-size: 16px; display: flex; flex-direction: column; gap: 4px; }
 .v-wrong b { font-family: -apple-system, system-ui, sans-serif; }
-#vocabPaste { font-family: ui-monospace, Menlo, monospace; font-size: 13px; height: 110px; border: 1.5px solid #D9D0C4; border-radius: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
+#vocabPaste { font-family: ui-monospace, Menlo, monospace; font-size: 16px; height: 110px; border: 1.5px solid #D9D0C4; border-radius: 12px; padding: 10px 12px; width: 100%; box-sizing: border-box; }
 .segs .seg { font-size: 15px; }
 .v-opt.en { font-family: -apple-system, system-ui, sans-serif; font-weight: 700; }
 #f_example { font-family: -apple-system, system-ui, sans-serif; font-size: 16px; height: 90px; }

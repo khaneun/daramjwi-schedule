@@ -870,7 +870,20 @@ function render() {
   if (imp) imp.addEventListener('change', () => { const f = imp.files && imp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => importText(String(r.result)); r.readAsText(f); });
   const pin = document.getElementById('pin');
   if (pin) { pin.addEventListener('input', () => { if (pin.value.length === 4) act.unlock(); }); }
+  fitWords();
 }
+// 긴 단어는 글자를 줄여서라도 한 줄에 (40px → 최소 16px)
+function fitWords() {
+  document.querySelectorAll('.v-word').forEach((el) => {
+    const top = el.parentElement; if (!top) return;
+    const spk = top.querySelector('.v-spk');
+    const room = top.clientWidth - (spk ? spk.offsetWidth + 8 : 0);
+    if (room <= 0) return;
+    let size = 40; el.style.fontSize = size + 'px';
+    while (el.scrollWidth > room && size > 16) { size -= 2; el.style.fontSize = size + 'px'; }
+  });
+}
+window.addEventListener('resize', fitWords);
 
 let toastTimer = null; let tipTimer = null;
 function toast(msg) { ui.toast = msg; render(); clearTimeout(toastTimer); toastTimer = setTimeout(() => { ui.toast = ''; render(); }, 2200); }

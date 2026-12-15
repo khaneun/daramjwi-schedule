@@ -122,7 +122,7 @@ pre.code { margin: 0; padding: 12px; border-radius: 12px; background: #2A211B; c
 .wx-sub { font-size: 14px; color: #5A4A3E; font-weight: 700; margin-top: 2px; }
 .wx-umb { font-size: 14px; font-weight: 700; color: #0B5A7A; background: #DDF1FB; border-radius: 999px; padding: 2px 8px; margin-top: 3px; display: inline-block; }
 .sq-wrap { position: relative; flex: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.sq-fx { position: absolute; bottom: 2px; left: -8px; font-size: 20px; pointer-events: none; }
+.sq-fx { position: absolute; top: -6px; right: -10px; font-size: 20px; pointer-events: none; }
 .sq-talk { position: absolute; left: 50%; top: -30px; transform: translateX(-30%); white-space: nowrap; background: #fff; border: 1.5px solid #E4DDD3; border-radius: 12px; padding: 3px 9px; font-size: 14px; font-weight: 700; color: #5B3A1E; box-shadow: 0 2px 6px rgba(0,0,0,.06); pointer-events: none; z-index: 2; }
 .sq-hop { animation: sq-hop .55s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes sq-hop { 0%, 100% { transform: translateY(0) scale(1, 1); } 15% { transform: translateY(0) scale(1.06, .92); } 50% { transform: translateY(-14px) scale(.96, 1.05); } 85% { transform: translateY(0) scale(1.04, .95); } }

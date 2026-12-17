@@ -2,6 +2,7 @@ import SwiftUI
 import Capacitor
 import UserNotifications
 import AVFoundation
+import Security
 #if canImport(AlarmKit)
 import AlarmKit
 #endif
@@ -19,6 +20,7 @@ class AppBridgeViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LeaveAlarmPlugin())
         bridge?.registerPluginInstance(SpeakPlugin())
+        bridge?.registerPluginInstance(MiAcademyPlugin())
         // 화면이 확대된 채로 남지 않게: 확대 막기 + 키보드가 닫히면 원래 크기로
         if let sv = webView?.scrollView {
             sv.minimumZoomScale = 1
@@ -223,6 +225,119 @@ public class SpeakPlugin: CAPPlugin, CAPBridgedPlugin, AVSpeechSynthesizerDelega
             u.rate = rate
             self.synth.speak(u)
             call.resolve(["ok": true])
+        }
+    }
+}
+
+/// MI어학원(miedu.co.kr) 숙제·데일리리포트 가져오기.
+/// 아이디·비밀번호는 아이폰 키체인에만 저장하고, 웹 화면(JS)에는 넘기지 않아요.
+/// JS는 miedu.co.kr/web/home.php 페이지의 HTML만 받아서 직접 읽어요.
+@objc(MiAcademyPlugin)
+public class MiAcademyPlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "MiAcademyPlugin"
+    public let jsName = "MiAcademy"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "account", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "saveAccount", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearAccount", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "page", returnType: CAPPluginReturnPromise)
+    ]
+
+    private static let base = "https://miedu.co.kr/web/"
+    private static let campus = "22" // 평촌캠퍼스
+    private static let service = "com.khaneun.daramjwi.miedu"
+    private let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.httpCookieStorage = HTTPCookieStorage.shared
+        c.httpShouldSetCookies = true
+        c.timeoutIntervalForRequest = 20
+        return URLSession(configuration: c)
+    }()
+
+    // MARK: 키체인
+    private func keychainQuery() -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: Self.service, kSecAttrAccount as String: "login"]
+    }
+    private func loadAccount() -> (id: String, pass: String)? {
+        var q = keychainQuery()
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: AnyObject?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data,
+              let o = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+              let id = o["id"], let pass = o["pass"] else { return nil }
+        return (id, pass)
+    }
+    private func clearCookies() {
+        let st = HTTPCookieStorage.shared
+        (st.cookies ?? []).filter { $0.domain.hasSuffix("miedu.co.kr") }.forEach { st.deleteCookie($0) }
+    }
+
+    @objc func account(_ call: CAPPluginCall) {
+        if let a = loadAccount() { call.resolve(["has": true, "id": a.id]) } else { call.resolve(["has": false]) }
+    }
+
+    @objc func saveAccount(_ call: CAPPluginCall) {
+        let id = (call.getString("id") ?? "").trimmingCharacters(in: .whitespaces)
+        let pass = call.getString("pass") ?? ""
+        guard !id.isEmpty, !pass.isEmpty, let data = try? JSONSerialization.data(withJSONObject: ["id": id, "pass": pass]) else {
+            call.reject("아이디와 비밀번호를 넣어 주세요"); return
+        }
+        SecItemDelete(keychainQuery() as CFDictionary)
+        var q = keychainQuery()
+        q[kSecValueData as String] = data
+        q[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let st = SecItemAdd(q as CFDictionary, nil)
+        clearCookies()
+        if st == errSecSuccess { call.resolve(["ok": true]) } else { call.reject("키체인에 저장하지 못했어요 (\(st))") }
+    }
+
+    @objc func clearAccount(_ call: CAPPluginCall) {
+        SecItemDelete(keychainQuery() as CFDictionary)
+        clearCookies()
+        call.resolve(["ok": true])
+    }
+
+    // MARK: 페이지 가져오기 (로그인이 풀려 있으면 저장된 계정으로 다시 로그인)
+    private func get(_ url: URL) async throws -> String {
+        var r = URLRequest(url: url)
+        r.setValue("Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148", forHTTPHeaderField: "User-Agent")
+        let (data, _) = try await session.data(for: r)
+        return String(data: data, encoding: .utf8) ?? String(decoding: data, as: UTF8.self)
+    }
+    // 로그인돼 있으면 모든 페이지 위쪽에 로그아웃 버튼(fun_user_logout)이 있어요.
+    private func isLoginPage(_ html: String) -> Bool { !html.contains("fun_user_logout") }
+    private func form(_ v: String) -> String {
+        var ok = CharacterSet.alphanumerics; ok.insert(charactersIn: "-._*")
+        return v.addingPercentEncoding(withAllowedCharacters: ok) ?? v
+    }
+    private func login(_ a: (id: String, pass: String)) async throws {
+        var r = URLRequest(url: URL(string: Self.base + "user.login.act.php")!)
+        r.httpMethod = "POST"
+        r.setValue("application/x-www-form-urlencoded; charset=UTF-8", forHTTPHeaderField: "Content-Type")
+        r.setValue(Self.base + "home.php?z=\(Self.campus)&mid=52&go=user.login", forHTTPHeaderField: "Referer")
+        r.httpBody = "id=\(form(a.id))&pass=\(form(a.pass))&z=\(Self.campus)&act=login".data(using: .utf8)
+        _ = try await session.data(for: r)
+    }
+
+    /// query: "go=homework.list&mid=41&start=0" 처럼 home.php 뒤에 붙는 값만 받아요 (z는 여기서 붙여요).
+    @objc func page(_ call: CAPPluginCall) {
+        let query = call.getString("query") ?? ""
+        guard query.range(of: "^[A-Za-z0-9_.=&%-]*$", options: .regularExpression) != nil,
+              let url = URL(string: Self.base + "home.php?z=\(Self.campus)&" + query) else { call.reject("잘못된 주소예요"); return }
+        Task {
+            guard let acc = self.loadAccount() else { call.reject("NO_ACCOUNT"); return }
+            do {
+                var html = try await self.get(url)
+                if self.isLoginPage(html) {
+                    try await self.login(acc)
+                    html = try await self.get(url)
+                    if self.isLoginPage(html) { call.reject("LOGIN_FAILED"); return }
+                }
+                call.resolve(["html": html])
+            } catch {
+                call.reject("NETWORK")
+            }
         }
     }
 }

@@ -307,3 +307,16 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .v-nav span { font-size: 15px; min-width: 48px; color: #8C7B6B; font-weight: 600; }
 .v-arrow { width: 40px; height: 40px; border-radius: 50%; border: 1.5px solid #E4DDD3; background: #fff; font-size: 26px; line-height: 1; padding: 0 0 3px; color: #5A4A3E; }
 .v-arrow:disabled { opacity: .3; }
+
+/* MI어학원 (부모 탭) */
+.mi-week { margin: 14px 4px 0; font-size: 19px; }
+.mi-week .muted { font-size: 14px; font-weight: 500; }
+.mi-day { margin: 6px 4px 0; font-size: 15px; font-weight: 700; color: #8A4B1F; }
+.mi-day.today::after { content: ' · 오늘'; color: #A12A1C; }
+.mi-card { gap: 8px; }
+.mi-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 17px; }
+.mi-head .muted { font-size: 13px; }
+.mi-text { white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.55; color: #2A211B; }
+.mi-grade { display: flex; gap: 8px; align-items: flex-start; }
+.mi-grade .tag { flex: none; min-width: 26px; text-align: center; }
+.mi-gname { font-size: 13px; font-weight: 700; color: #6B5E55; }

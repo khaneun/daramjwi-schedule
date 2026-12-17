@@ -9,7 +9,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHOTS = os.path.join(HERE, '..', 'appstore')
 L = json.load(open(os.path.join(SHOTS, 'listing.json'), encoding='utf-8'))
 SUBMIT = os.environ.get('SUBMIT') == 'true'
-VERSION = os.environ.get('APP_VERSION') or '1.4'
+import re
+_pbx = open(os.path.join(HERE, '..', 'ios', 'App', 'App.xcodeproj', 'project.pbxproj'), encoding='utf-8').read()
+VERSION = os.environ.get('APP_VERSION') or (re.search(r'MARKETING_VERSION = ([\d.]+);', _pbx) or [None, '1.0'])[1]
 problems = []
 
 def token():

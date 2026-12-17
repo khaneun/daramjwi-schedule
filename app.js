@@ -1,5 +1,5 @@
 'use strict';
-/* 다람쥐스케줄 웹앱
+/* 다람쥐 스케줄 웹앱
    - 데이터는 이 휴대폰 안에 저장돼요. 부모 탭에서 "가족 연동"을 켜면 가족 코드 칸(Firebase)에도 저장돼서 가족 폰끼리 같이 봐요.
    - 일정/숙제는 부모 탭에서 고치거나, 설정에서 파일로 가져올 수 있어요. */
 
@@ -14,11 +14,13 @@ const TYPE = {
   home: { label: '집', bg: '#E3F4EA', fg: '#1F6B40' },
   event: { label: '특별 일정', bg: '#FCE4EE', fg: '#8A1F4C' }
 };
+// 숙제 우선순위 (예전 '난이도' 값을 그대로 써요: 3 높음, 2 보통, 1 낮음). 보드에서는 높은 것이 위로 가요.
 const LV = {
-  1: { label: '하', bg: '#E3F4EA', fg: '#1F6B40' },
-  2: { label: '중', bg: '#FFF1C2', fg: '#6E5200' },
-  3: { label: '상', bg: '#FDE4E1', fg: '#A12A1C' }
+  1: { label: '낮음', bg: '#E3F4EA', fg: '#1F6B40' },
+  2: { label: '보통', bg: '#FFF1C2', fg: '#6E5200' },
+  3: { label: '높음', bg: '#FDE4E1', fg: '#A12A1C' }
 };
+const byPrio = (a, b) => (Number(b.level) || 2) - (Number(a.level) || 2);
 const COLS = [['todo', '할 일', '#EDE6DC', '#5A4A3E'], ['done', '다 했어요', '#E3F4EA', '#1F6B40']];
 const ST = { todo: '할 일', done: '다 했어요' }; // 예전 '잠깐 멈춤'은 '할 일'로 돌아가요
 const MOVE_LABEL = { todo: '할 일로 옮기기', done: '다 했어요!' };
@@ -237,7 +239,7 @@ function makeupList() {
   WEEK.forEach(([k]) => (data.homework.week[k] || []).forEach((x) => { if (x.makeup && (x.status !== 'done' || x.weekendDone)) out.push(Object.assign({}, x, { day: k, mk: true })); }));
   return out;
 }
-function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })); }
+function hwList(day) { return (data.homework.week[day] || []).map((x) => Object.assign({}, x, { day })).sort(byPrio); }
 // 숙제가 있고 다 한 날만 도토리. 숙제가 없는 날은 도토리 없음
 function stampEarned(day) { const l = hwList(day); return l.length > 0 && l.every((x) => x.status === 'done'); }
 // 그날 숙제를 다 한 순간 도토리를 확정(got). 나중에 부모가 숙제를 더 넣어도 없어지지 않고, 아이가 그날 숙제 체크를 풀 때만 빠져요
@@ -565,7 +567,7 @@ function alarmBoxHTML() {
   let st;
   if (!nativeAlarm()) st = '알림은 아이폰 앱에서만 울려요.';
   else if (!on) st = '이 폰에서는 알림이 꺼져 있어요.';
-  else if (alarmState.auth === 'denied') st = '알림 권한이 꺼져 있어요. 아이폰 설정 > 다람쥐스케줄에서 알람과 알림을 허용해 주세요.';
+  else if (alarmState.auth === 'denied') st = '알림 권한이 꺼져 있어요. 아이폰 설정 > 다람쥐 스케줄에서 알람과 알림을 허용해 주세요.';
   else if (alarmState.auth === 'error') st = '알림을 맞추지 못했어요. (' + alarmState.error + ')';
   else if (!next.length) st = '앞으로 7일 동안 미리 알림이 있는 일정이 없어요. 스케줄에서 일정을 눌러 "미리 알림"을 골라 주세요.';
   else { const n = next[0]; const d = new Date(n.at); st = '다음 알림: ' + (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ') ' + clock(d) + ' · ' + n.title + (alarmState.done ? ' · 이 폰에 맞춘 ' + (alarmState.mode === 'alarm' ? '알람' : '알림') + ' ' + alarmState.count + '개' : ''); }
@@ -727,7 +729,7 @@ function parentHTML() {
 } else if (seg === 'words') {
     h += parentWordsHTML();
   } else if (seg === 'homework') {
-    (data.homework.week[pDay] || []).forEach((r) => {
+    (data.homework.week[pDay] || []).slice().sort(byPrio).forEach((r) => {
       const L = LV[r.level] || LV[2];
       h += '<div class="item"><div class="body"><div class="name">' + esc(r.title) + '</div><div class="desc"><span>' + esc(r.subject) + '</span><span class="tag" style="background:' + L.bg + ';color:' + L.fg + '">' + L.label + '</span><span>' + r.minutes + '분</span><span>· ' + ST[r.status] + '</span></div></div>' +
         '<button class="mini" data-act="editH" data-v="' + r.id + '">수정</button><button class="mini del" data-act="delH" data-v="' + r.id + '">삭제</button></div>';
@@ -830,7 +832,7 @@ function overlaysHTML() {
     } else {
       h += '<label class="f">숙제 이름<input id="f_title" type="text" value="' + esc(f.title) + '" placeholder="예: 연산 2장"></label>' +
         '<label class="f">과목 · 학원<input id="f_subject" type="text" value="' + esc(f.subject) + '" placeholder="예: 해법수학"></label>' +
-        '<div class="row2"><label class="f">난이도<select id="f_level">' + [1, 2, 3].map((l) => '<option value="' + l + '"' + (Number(f.level) === l ? ' selected' : '') + '>' + LV[l].label + '</option>').join('') + '</select></label>' +
+        '<div class="row2"><label class="f">우선순위<select id="f_level">' + [3, 2, 1].map((l) => '<option value="' + l + '"' + (Number(f.level) === l ? ' selected' : '') + '>' + LV[l].label + '</option>').join('') + '</select></label>' +
         '<label class="f">걸리는 시간(분)<input id="f_minutes" type="number" inputmode="numeric" min="5" step="5" value="' + esc(f.minutes) + '"></label></div>' +
 '';
     }
@@ -1039,14 +1041,32 @@ const act = {
 const MI_FAM_HASH = 'b794e778aa685deb1ecfe111383bbb67f3ed149af889f3a1736d3f95e01e0fc4';
 const MI_DAYS = [1, 5]; // 아이가 가는 요일: 월, 금
 const mi = { code: null, allowed: false, acc: null, view: 'hw', busy: false, err: '', hw: null, rep: null, at: { hw: 0, rep: 0 } };
-async function miHash(t) {
-  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('daramjwi-mi:' + t));
-  return Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, '0')).join('');
+// SHA-256 (앱 화면 주소 capacitor://에서는 crypto.subtle이 없을 수 있어서 직접 계산해요)
+function miSha256(str) {
+  const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
+  const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+  const bytes = Array.from(new TextEncoder().encode(str)); const bitLen = bytes.length * 8;
+  bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
+  for (let i = 7; i >= 0; i--) bytes.push(i >= 4 ? 0 : (bitLen >>> (i * 8)) & 0xff);
+  const rotr = (x, n) => (x >>> n) | (x << (32 - n)); const W = new Array(64);
+  for (let o = 0; o < bytes.length; o += 64) {
+    for (let i = 0; i < 16; i++) W[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
+    for (let i = 16; i < 64; i++) { const s0 = rotr(W[i - 15], 7) ^ rotr(W[i - 15], 18) ^ (W[i - 15] >>> 3); const s1 = rotr(W[i - 2], 17) ^ rotr(W[i - 2], 19) ^ (W[i - 2] >>> 10); W[i] = (W[i - 16] + s0 + W[i - 7] + s1) | 0; }
+    let [a, b, c, d, e, f, g, h] = H;
+    for (let i = 0; i < 64; i++) {
+      const t1 = (h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + W[i]) | 0;
+      const t2 = ((rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((v, i) => { H[i] = (H[i] + v) | 0; });
+  }
+  return H.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
 }
-async function miCheck() {
+const miHash = (t) => miSha256('daramjwi-mi:' + String(t).toUpperCase().replace(/[^A-Z0-9]/g, ''));
+function miCheck() {
   const c = famCode(); mi.code = c;
   let ok = false;
-  try { ok = !!c && !!MI_FAM_HASH && (await miHash(c)) === MI_FAM_HASH; } catch (e) { ok = false; }
+  try { ok = !!c && miHash(c) === MI_FAM_HASH; } catch (e) { ok = false; }
   if (ok === mi.allowed) return;
   mi.allowed = ok;
   if (!ok && ui.pSeg === 'mi') ui.pSeg = 'schedule';

@@ -312,7 +312,7 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .mi-week { margin: 14px 4px 0; font-size: 19px; }
 .mi-week .muted { font-size: 14px; font-weight: 500; }
 .mi-day { margin: 6px 4px 0; font-size: 15px; font-weight: 700; color: #8A4B1F; }
-.mi-day.today::after { content: ' · 오늘'; color: #A12A1C; }
+.mi-day.today > span::after { content: ' · 오늘'; color: #A12A1C; }
 .mi-card { gap: 8px; }
 .mi-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 17px; }
 .mi-head .muted { font-size: 13px; }
@@ -320,3 +320,8 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .mi-grade { display: flex; gap: 8px; align-items: flex-start; }
 .mi-grade .tag { flex: none; min-width: 26px; text-align: center; }
 .mi-gname { font-size: 13px; font-weight: 700; color: #6B5E55; }
+.mi-day { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mi-re { height: 28px; font-size: 13px; }
+.mi-empty { margin: 0 4px; font-size: 14px; }
+.mi-tag { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
+.mi-pg { color: #C2410C; background: #FFF1E6; border-radius: 4px; padding: 0 3px; font-weight: 800; }

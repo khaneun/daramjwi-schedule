@@ -1040,7 +1040,7 @@ const act = {
    - 데일리 리포트: grading.list + 각 리포트(grading.view)의 선생님 코멘트 */
 const MI_FAM_HASH = 'b794e778aa685deb1ecfe111383bbb67f3ed149af889f3a1736d3f95e01e0fc4';
 const MI_DAYS = [1, 5]; // 아이가 가는 요일: 월, 금
-const mi = { code: null, allowed: false, acc: null, view: 'hw', busy: false, err: '', hw: null, rep: null, at: { hw: 0, rep: 0 } };
+const mi = { code: null, allowed: false, acc: null, view: 'hw', busy: false, err: '' };
 // SHA-256 (앱 화면 주소 capacitor://에서는 crypto.subtle이 없을 수 있어서 직접 계산해요)
 function miSha256(str) {
   const K = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
@@ -1114,27 +1114,6 @@ function miParseCal(doc, y, m) {
   });
   return out;
 }
-async function miLoadHw() {
-  const now = new Date();
-  const from = miMonday(now); from.setDate(from.getDate() - 7);
-  const to = miMonday(now); to.setDate(to.getDate() + 13);
-  const months = [];
-  for (let d = new Date(from.getFullYear(), from.getMonth() - 1, 1); d <= to; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth() + 1]);
-  const [l0, l1, ...cals] = await Promise.all([miPage('go=homework.list&mid=41&start=0'), miPage('go=homework.list&mid=41&start=10')]
-    .concat(months.map(([y, m]) => miPage('go=homework.cal&mid=41&year=' + y + '&month=' + m))));
-  const list = miParseHwList(l0).concat(miParseHwList(l1));
-  const cal = cals.flatMap((doc, i) => miParseCal(doc, months[i][0], months[i][1]));
-  // 과목마다 최신 숙제부터 달력의 최신 제출일과 짝지어요 (목록에는 날짜 없이 주차만 있어요)
-  const bySubj = {};
-  list.forEach((h) => { (bySubj[miNorm(h.subject)] = bySubj[miNorm(h.subject)] || []).push(h); });
-  Object.keys(bySubj).forEach((k) => {
-    const hs = bySubj[k].sort((a, b) => b.week - a.week);
-    const ds = cal.filter((c) => c.subject === k).map((c) => c.date).sort((a, b) => b - a);
-    hs.forEach((h, i) => { h.date = ds[i] || null; });
-  });
-  return list.filter((h) => h.date && MI_DAYS.includes(h.date.getDay()) && h.date >= from && h.date <= to)
-    .sort((a, b) => a.date - b.date || a.time.localeCompare(b.time));
-}
 function miParseView(doc) {
   const res = { grades: [], remarks: '' };
   doc.querySelectorAll('table.hybrid_TableWrite tr').forEach((tr) => {
@@ -1146,27 +1125,89 @@ function miParseView(doc) {
   });
   return res;
 }
-async function miLoadRep() {
+/* 한 번 불러온 숙제·리포트는 이 폰에 저장해 두고 다시 조회하지 않아요. 날짜마다 "새로고침"으로 그날만 다시 불러와요. */
+const MI_STORE_KEY = 'daramjwi-mi-v1';
+const MI_AUTO_GAP = 6 * 3600 * 1000; // 빠진 날짜·새 리포트는 6시간에 한 번만 저절로 확인해요
+let miStore = (() => { try { return JSON.parse(localStorage.getItem(MI_STORE_KEY)) || {}; } catch (e) { return {}; } })();
+miStore.hw = miStore.hw || {}; miStore.rep = miStore.rep || {}; miStore.at = miStore.at || {};
+const miSave = () => { try { localStorage.setItem(MI_STORE_KEY, JSON.stringify(miStore)); } catch (e) { /* 저장 공간이 없어도 화면은 그대로 */ } };
+function miWindow() {
+  const from = miMonday(new Date()); from.setDate(from.getDate() - 7);
+  const days = [];
+  for (let i = 0; i < 21; i++) { const d = new Date(from); d.setDate(d.getDate() + i); if (MI_DAYS.includes(d.getDay())) days.push(ymd(d)); }
+  return days;
+}
+// 숙제 목록(날짜 없음, 주차만) + 달력(제출일)을 짝지어서 { 'YYYY-MM-DD': [숙제…] } 로 돌려줘요
+async function miFetchHw(fromDs) {
+  const p = fromDs.split('-').map(Number);
+  const end = new Date(); end.setDate(end.getDate() + 28);
+  const months = [];
+  for (let d = new Date(p[0], p[1] - 1, 1); d <= end; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth() + 1]);
+  const [l0, l1, ...cals] = await Promise.all([miPage('go=homework.list&mid=41&start=0'), miPage('go=homework.list&mid=41&start=10')]
+    .concat(months.map(([y, m]) => miPage('go=homework.cal&mid=41&year=' + y + '&month=' + m))));
+  const list = miParseHwList(l0).concat(miParseHwList(l1));
+  const cal = cals.flatMap((doc, i) => miParseCal(doc, months[i][0], months[i][1]));
+  // 과목마다 최신 숙제부터 달력의 최신 제출일과 짝지어요
+  const bySubj = {};
+  list.forEach((h) => { (bySubj[miNorm(h.subject)] = bySubj[miNorm(h.subject)] || []).push(h); });
+  const out = {};
+  Object.keys(bySubj).forEach((k) => {
+    const hs = bySubj[k].sort((a, b) => b.week - a.week);
+    const ds = cal.filter((c) => c.subject === k).map((c) => c.date).sort((a, b) => b - a);
+    hs.forEach((h, i) => { if (!ds[i]) return; const key = ymd(ds[i]); (out[key] = out[key] || []).push({ week: h.week, subject: h.subject, time: h.time, teacher: h.teacher, text: h.text, test: h.test }); });
+  });
+  Object.values(out).forEach((a) => a.sort((x, y) => x.time.localeCompare(y.time)));
+  return out;
+}
+async function miLoadHw(onlyDs) {
+  const today = ymd(new Date());
+  const win = miWindow();
+  const got = await miFetchHw(onlyDs || win[0]);
+  const now = Date.now();
+  (onlyDs ? [onlyDs] : win).forEach((ds) => {
+    if (got[ds]) miStore.hw[ds] = { at: now, items: got[ds] };
+    else if (ds <= today || onlyDs) miStore.hw[ds] = { at: now, items: [] }; // 지난 날짜는 '없음'도 기억해요
+  });
+  if (!onlyDs) miStore.at.hw = now;
+  Object.keys(miStore.hw).forEach((ds) => { if (ds < win[0]) delete miStore.hw[ds]; }); // 오래된 건 정리
+  miSave();
+}
+function miRepRow(c) {
+  const a = c[c.length - 1].querySelector('a') || c[0].closest('tr').querySelector('a[href*="grading.view"]');
+  const num = a ? ((a.getAttribute('href') || '').match(/num=(\d+)/) || [])[1] : '';
+  return { date: c[0].textContent.trim(), cls: c[1].textContent.trim(), subject: c[2].textContent.trim(), teacher: c[3].textContent.trim(), part: c[5].textContent.trim(), hwc: c[6].textContent.trim(), num };
+}
+async function miLoadRep(onlyDs) {
   const doc = await miPage('go=grading.list&mid=40&start=0');
   const t = Array.from(doc.querySelectorAll('table')).find((x) => /Participation/.test(x.textContent));
-  if (!t) return [];
-  const rows = Array.from(t.querySelectorAll('tr')).map((tr) => Array.from(tr.children)).filter((c) => c.length >= 7 && c[0].tagName === 'TD' && /^\d{4}-\d{2}-\d{2}$/.test(c[0].textContent.trim())).map((c) => {
-    const a = c[c.length - 1].querySelector('a') || c[0].closest('tr').querySelector('a[href*="grading.view"]');
-    const num = a ? ((a.getAttribute('href') || '').match(/num=(\d+)/) || [])[1] : '';
-    return { date: c[0].textContent.trim(), cls: c[1].textContent.trim(), subject: c[2].textContent.trim(), teacher: c[3].textContent.trim(), part: c[5].textContent.trim(), hwc: c[6].textContent.trim(), num };
-  });
-  for (let i = 0; i < rows.length; i += 3) { // 선생님 코멘트는 리포트마다 따로 있어서 3개씩 나눠 불러와요
-    await Promise.all(rows.slice(i, i + 3).map(async (r) => { if (!r.num) return; try { Object.assign(r, miParseView(await miPage('go=grading.view&mid=40&num=' + r.num))); } catch (e) { r.fail = true; } }));
+  const rows = t ? Array.from(t.querySelectorAll('tr')).map((tr) => Array.from(tr.children)).filter((c) => c.length >= 7 && c[0].tagName === 'TD' && /^\d{4}-\d{2}-\d{2}$/.test(c[0].textContent.trim())).map(miRepRow).filter((r) => r.num) : [];
+  // 처음 보는 리포트, 또는 고른 날짜의 리포트만 선생님 코멘트를 불러와요
+  const need = rows.filter((r) => (onlyDs ? r.date === onlyDs : !(miStore.rep[r.num] && miStore.rep[r.num].grades)));
+  for (let i = 0; i < need.length; i += 3) {
+    await Promise.all(need.slice(i, i + 3).map(async (r) => { try { Object.assign(r, miParseView(await miPage('go=grading.view&mid=40&num=' + r.num))); } catch (e) { r.fail = true; } }));
   }
-  return rows;
+  rows.forEach((r) => { if (!miStore.rep[r.num] || need.includes(r)) miStore.rep[r.num] = r; });
+  if (onlyDs) Object.keys(miStore.rep).forEach((n) => { if (miStore.rep[n].date === onlyDs && !rows.some((r) => r.num === n)) delete miStore.rep[n]; });
+  // 6주보다 오래된 리포트는 정리
+  const cut = new Date(); cut.setDate(cut.getDate() - 42); const cutDs = ymd(cut);
+  Object.keys(miStore.rep).forEach((n) => { if (miStore.rep[n].date < cutDs) delete miStore.rep[n]; });
+  if (!onlyDs) miStore.at.rep = Date.now();
+  miSave();
 }
-async function miLoad(force) {
+function miNeedsAuto(v) {
+  if (Date.now() - (miStore.at[v] || 0) < MI_AUTO_GAP) return false;
+  if (v === 'rep') return true;
+  const soon = ymd(new Date(Date.now() + 10 * 864e5));
+  return !miStore.at.hw || miWindow().some((ds) => !miStore.hw[ds] && ds <= soon); // 아직 없는 날짜가 있을 때만
+}
+// key: 'hw' / 'rep' (빠진 것만) 또는 'hw|YYYY-MM-DD' / 'rep|YYYY-MM-DD' (그날만 다시)
+async function miLoad(key) {
   if (mi.busy) return;
-  const v = mi.view;
-  if (!force && mi[v] && Date.now() - mi.at[v] < 10 * 60 * 1000) return;
-  mi.busy = true; mi.err = ''; render();
+  const [v, ds] = key.split('|');
+  mi.busy = key; mi.err = ''; render();
   try {
-    mi[v] = v === 'hw' ? await miLoadHw() : await miLoadRep(); mi.at[v] = Date.now();
+    if (v === 'hw') await miLoadHw(ds); else await miLoadRep(ds);
+    if (ds) toast(miMD(miParse(ds)) + ' ' + (v === 'hw' ? '숙제' : '리포트') + '를 다시 불러왔어요');
   } catch (e) {
     if (String((e && e.message) || e).includes('NO_ACCOUNT')) mi.acc = { has: false };
     mi.err = miErrText(e);
@@ -1178,37 +1219,54 @@ async function miLoadAcc() {
   try { mi.acc = await window.Capacitor.nativePromise('MiAcademy', 'account', {}); } catch (e) { mi.acc = { has: false }; mi.err = miErrText(e); }
   render();
 }
+const miParse = (ds) => { const p = ds.split('-').map(Number); return miDate(p[0], p[1], p[2]); };
 const miMD = (d) => (d.getMonth() + 1) + '/' + d.getDate() + '(' + WD[d.getDay()] + ')';
+const MI_SUBJ = { 'textbook & vocabulary': ['#E6EFFD', '#1D4E9E'], 'science': ['#E3F4EA', '#1F6B40'], 'writing & grammar': ['#ECE6FA', '#4B3A8C'], 'novel': ['#FFE6DA', '#8F3A12'] };
+function miTag(subject) {
+  const c = MI_SUBJ[miNorm(subject)] || ['#EDE6DC', '#5A4A3E'];
+  return '<span class="mi-tag" style="background:' + c[0] + ';color:' + c[1] + '">' + esc(subject) + '</span>';
+}
+// 숙제 글에서 페이지(pg. 356-376, pp. 12 & 14 …)를 굵게·색으로 보여줘요
+const MI_PG = /\b(?:pg|pp|p)\.\s*\d+(?:\s*(?:-|–|~|,|&|and)\s*\d+)*/gi;
+function miRich(text) {
+  let h = ''; let i = 0; let m;
+  MI_PG.lastIndex = 0;
+  while ((m = MI_PG.exec(text))) { h += esc(text.slice(i, m.index)) + '<b class="mi-pg">' + esc(m[0]) + '</b>'; i = m.index + m[0].length; }
+  return h + esc(text.slice(i));
+}
+function miDayHead(ds, v, label) {
+  const busy = mi.busy === v + '|' + ds;
+  return '<div class="mi-day' + (ds === ymd(new Date()) ? ' today' : '') + '"><span>' + label + '</span><button class="mini mi-re" data-act="miRe" data-v="' + v + '|' + ds + '"' + (mi.busy ? ' disabled' : '') + '>' + (busy ? '불러오는 중…' : '↻ 새로고침') + '</button></div>';
+}
 function miHwHTML() {
-  if (!mi.hw) return mi.busy ? '<p class="muted">숙제를 불러오고 있어요…</p>' : '';
-  const mon = miMonday(new Date());
-  const groups = [['지난주', -7], ['이번주', 0], ['다음주', 7]];
+  const win = miWindow(); const mon = miMonday(new Date());
   let h = '';
-  groups.forEach(([label, off]) => {
-    const s = new Date(mon); s.setDate(s.getDate() + off); const e = new Date(s); e.setDate(e.getDate() + 7);
-    const items = mi.hw.filter((x) => x.date >= s && x.date < e);
-    h += '<h3 class="mi-week">' + label + ' <span class="muted">' + miMD(s).replace(/\(.\)/, '') + ' ~ ' + miMD(new Date(e - 864e5)).replace(/\(.\)/, '') + '</span></h3>';
-    if (!items.length) { h += '<p class="muted" style="margin:0 4px;font-size:14px">월·금 숙제가 없어요' + (off > 0 ? ' (아직 안 올라왔을 수 있어요)' : '') + '</p>'; return; }
-    let last = '';
-    items.forEach((x) => {
-      const ds = ymd(x.date);
-      if (ds !== last) { h += '<div class="mi-day' + (ds === ymd(new Date()) ? ' today' : '') + '">' + miMD(x.date) + ' 제출</div>'; last = ds; }
-      h += '<div class="box mi-card"><div class="mi-head"><b>' + esc(x.subject) + '</b>' + (x.test ? '<span class="tag" style="background:#FDE4E1;color:#A12A1C">시험</span>' : '') + '<span class="muted">' + esc([x.time, x.teacher, 'Week ' + x.week].filter(Boolean).join(' · ')) + '</span></div><div class="mi-text">' + esc(x.text) + '</div></div>';
+  [['지난주', -7], ['이번주', 0], ['다음주', 7]].forEach(([label, off]) => {
+    const s = new Date(mon); s.setDate(s.getDate() + off); const e = new Date(s); e.setDate(e.getDate() + 6);
+    h += '<h3 class="mi-week">' + label + ' <span class="muted">' + (s.getMonth() + 1) + '/' + s.getDate() + ' ~ ' + (e.getMonth() + 1) + '/' + e.getDate() + '</span></h3>';
+    win.filter((ds) => ds >= ymd(s) && ds <= ymd(e)).forEach((ds) => {
+      h += miDayHead(ds, 'hw', miMD(miParse(ds)) + ' 제출');
+      const c = miStore.hw[ds];
+      if (!c) { h += '<p class="muted mi-empty">' + (mi.busy === 'hw' ? '불러오고 있어요…' : '아직 안 불러왔어요. 새로고침을 눌러 주세요.') + '</p>'; return; }
+      if (!c.items.length) { h += '<p class="muted mi-empty">숙제가 없어요' + (ds > ymd(new Date()) ? ' (아직 안 올라왔을 수 있어요)' : '') + '</p>'; return; }
+      c.items.forEach((x) => {
+        h += '<div class="box mi-card"><div class="mi-head">' + miTag(x.subject) + (x.test ? '<span class="mi-tag" style="background:#FDE4E1;color:#A12A1C">시험</span>' : '') + '<span class="muted">' + esc([x.time, x.teacher, 'Week ' + x.week].filter(Boolean).join(' · ')) + '</span></div><div class="mi-text">' + miRich(x.text) + '</div></div>';
+      });
     });
   });
   return h;
 }
 function miRepHTML() {
-  if (!mi.rep) return mi.busy ? '<p class="muted">데일리 리포트를 불러오고 있어요…</p>' : '';
-  if (!mi.rep.length) return '<p class="muted">아직 데일리 리포트가 없어요.</p>';
+  const rows = Object.values(miStore.rep).sort((a, b) => b.date.localeCompare(a.date) || a.subject.localeCompare(b.subject));
+  if (!rows.length) return '<p class="muted">' + (mi.busy ? '데일리 리포트를 불러오고 있어요…' : '아직 불러온 데일리 리포트가 없어요.') + '</p>';
   let h = ''; let last = '';
-  mi.rep.forEach((r) => {
-    if (r.date !== last) { const p = r.date.split('-').map(Number); h += '<div class="mi-day">' + miMD(miDate(p[0], p[1], p[2])) + '</div>'; last = r.date; }
-    h += '<div class="box mi-card"><div class="mi-head"><b>' + esc(r.subject) + '</b><span class="muted">' + esc(r.teacher) + '</span></div>';
+  rows.forEach((r) => {
+    if (r.date !== last) { h += miDayHead(r.date, 'rep', miMD(miParse(r.date))); last = r.date; }
+    h += '<div class="box mi-card"><div class="mi-head">' + miTag(r.subject) + '<span class="muted">' + esc(r.teacher) + '</span></div>';
     const grades = r.grades && r.grades.length ? r.grades : [{ name: 'Participation & Behavior', grade: r.part, comment: '' }, { name: 'Homework Completion', grade: r.hwc, comment: '' }];
-    grades.forEach((g) => { h += '<div class="mi-grade"><span class="tag" style="background:#E6EFFD;color:#1D4E9E">' + esc(g.grade || '-') + '</span><div><div class="mi-gname">' + esc(g.name) + '</div>' + (g.comment ? '<div class="mi-text">' + esc(g.comment) + '</div>' : '') + '</div></div>'; });
-    if (r.remarks && r.remarks !== '-') h += '<div class="mi-text"><b>Remarks</b> ' + esc(r.remarks) + '</div>';
-    if (r.fail) h += '<p class="muted" style="font-size:13px">자세한 코멘트를 불러오지 못했어요.</p>';
+    grades.forEach((g) => { h += '<div class="mi-grade"><span class="tag" style="background:#E6EFFD;color:#1D4E9E">' + esc(g.grade || '-') + '</span><div><div class="mi-gname">' + esc(g.name) + '</div>' + (g.comment ? '<div class="mi-text">' + miRich(g.comment) + '</div>' : '') + '</div></div>'; });
+    if (r.remarks && r.remarks !== '-') h += '<div class="mi-text"><b>Remarks</b> ' + miRich(r.remarks) + '</div>';
+    if (r.fail) h += '<p class="muted" style="font-size:13px">자세한 코멘트를 불러오지 못했어요. 날짜 옆 새로고침을 눌러 주세요.</p>';
     h += '</div>';
   });
   return h;
@@ -1223,28 +1281,30 @@ function miHTML() {
       '<input id="miPass" type="password" autocomplete="current-password" placeholder="비밀번호" style="height:44px;border:1.5px solid #D9D0C4;border-radius:12px;padding:0 12px">' +
       '<button class="btn primary" data-act="miSave">저장하고 불러오기</button></div>';
   }
-  if (!mi[mi.view] && !mi.busy && !mi.err) setTimeout(() => miLoad(false), 0);
+  if (!mi.busy && !mi.err && miNeedsAuto(mi.view)) setTimeout(() => miLoad(mi.view), 0);
   let h = '<div class="row2"><button class="btn' + (mi.view === 'hw' ? ' cur' : '') + '" data-act="miView" data-v="hw">숙제 (월·금)</button><button class="btn' + (mi.view === 'rep' ? ' cur' : '') + '" data-act="miView" data-v="rep">데일리 리포트</button></div>';
-  h += '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="muted" style="font-size:13px">' + (mi.at[mi.view] ? '불러온 시간 ' + clock(new Date(mi.at[mi.view])) : '') + '</span><button class="mini" data-act="miReload"' + (mi.busy ? ' disabled' : '') + '>' + (mi.busy ? '불러오는 중…' : '새로고침') + '</button></div>';
+  const at = miStore.at[mi.view];
+  h += '<p class="muted" style="font-size:13px;margin:0">' + (mi.busy === mi.view ? '새 내용을 확인하고 있어요…' : at ? '한 번 불러온 내용은 이 폰에 저장돼요. 바뀐 게 있으면 날짜 옆 ↻를 눌러 주세요.' : '') + '</p>';
   if (mi.err) h += '<p style="color:#A12A1C;margin:0">' + esc(mi.err) + '</p>';
   h += mi.view === 'hw' ? miHwHTML() : miRepHTML();
+  if (mi.view === 'rep') h += '<button class="btn dashed" style="margin-top:8px" data-act="miRe" data-v="rep"' + (mi.busy ? ' disabled' : '') + '>새 리포트 확인</button>';
   h += '<p class="muted" style="font-size:13px;margin-top:12px">계정: ' + esc(mi.acc.id || '') + ' · <button class="ghostbtn" style="border:none;background:none;color:#6B5E55;text-decoration:underline;padding:0;font-size:13px" data-act="miForget">계정 지우기</button></p>';
   return h;
 }
 Object.assign(act, {
-  miView: (v) => { mi.view = v === 'rep' ? 'rep' : 'hw'; mi.err = ''; render(); miLoad(false); },
-  miReload: () => miLoad(true),
+  miView: (v) => { mi.view = v === 'rep' ? 'rep' : 'hw'; mi.err = ''; render(); },
+  miRe: (v) => miLoad(v),
   miSave: async () => {
     const id = field('miId'); const pass = (document.getElementById('miPass') || {}).value || '';
     if (!id || !pass) { toast('아이디와 비밀번호를 넣어 주세요'); return; }
     try { await window.Capacitor.nativePromise('MiAcademy', 'saveAccount', { id, pass }); } catch (e) { toast(miErrText(e)); return; }
-    mi.acc = { has: true, id }; mi.hw = null; mi.rep = null; mi.at = { hw: 0, rep: 0 }; mi.err = '';
-    render(); miLoad(true);
+    mi.acc = { has: true, id }; mi.err = ''; miStore.at = {};
+    render();
   },
   miForget: async () => {
-    if (!confirm('이 아이폰에 저장된 MI어학원 계정을 지울까요?')) return;
+    if (!confirm('이 아이폰에 저장된 MI어학원 계정과 불러온 숙제·리포트를 지울까요?')) return;
     try { await window.Capacitor.nativePromise('MiAcademy', 'clearAccount', {}); } catch (e) { /* 무시 */ }
-    mi.acc = { has: false }; mi.hw = null; mi.rep = null; mi.at = { hw: 0, rep: 0 }; mi.err = ''; render();
+    mi.acc = { has: false }; mi.err = ''; miStore = { hw: {}, rep: {}, at: {} }; miSave(); render();
   }
 });
 

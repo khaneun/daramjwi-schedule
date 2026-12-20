@@ -7,6 +7,10 @@ on:
         description: "정보를 넣은 뒤 심사에 제출하기"
         type: boolean
         default: false
+      status_only:
+        description: "상태만 보기 (아무것도 바꾸지 않음)"
+        type: boolean
+        default: false
       build_number:
         description: "고를 빌드 번호 (비우면 가장 최근에 처리된 빌드)"
         type: string
@@ -26,6 +30,7 @@ jobs:
       REVIEW_EMAIL: ${{ secrets.REVIEW_EMAIL }}
       SUBMIT: ${{ inputs.submit }}
       BUILD_NUMBER: ${{ inputs.build_number }}
+      STATUS_ONLY: ${{ inputs.status_only }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

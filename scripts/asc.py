@@ -49,6 +49,16 @@ app = call('GET', f'/v1/apps/{APP_ID}')['data']
 LOCALE = app['attributes'].get('primaryLocale') or 'ko'
 print('앱:', app['attributes'].get('name'), '/ 기본 언어:', LOCALE)
 
+# ---- 상태만 보기(아무것도 바꾸지 않아요)
+if os.environ.get('STATUS_ONLY') == 'true':
+    for v in call('GET', f'/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS&limit=5&include=build')['data']:
+        a = v['attributes']
+        print('버전:', a['versionString'], a.get('appStoreState'), '/', a.get('appVersionState'), '/ 만든 날:', a.get('createdDate'))
+    for r in call('GET', f'/v1/reviewSubmissions?filter[app]={APP_ID}&limit=5')['data']:
+        a = r['attributes']
+        print('심사 제출:', a.get('state'), '/ 제출:', a.get('submittedDate'))
+    raise SystemExit(0)
+
 # ---- 고칠 수 있는 버전 찾기(없으면 VERSION으로 새로 만들기)
 vers = call('GET', f'/v1/apps/{APP_ID}/appStoreVersions?filter[platform]=IOS&limit=20')['data']
 editable = ('PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY', 'READY_FOR_REVIEW', 'WAITING_FOR_REVIEW')

@@ -1242,10 +1242,10 @@ function miDayHead(ds, v, label) {
 function miHwHTML() {
   const win = miWindow(); const mon = miMonday(new Date());
   let h = '';
-  [['지난주', -7], ['이번주', 0], ['다음주', 7]].forEach(([label, off]) => {
+  [['다음주', 7], ['이번주', 0], ['지난주', -7]].forEach(([label, off]) => { // 최근 날짜가 위로
     const s = new Date(mon); s.setDate(s.getDate() + off); const e = new Date(s); e.setDate(e.getDate() + 6);
     h += '<h3 class="mi-week">' + label + ' <span class="muted">' + (s.getMonth() + 1) + '/' + s.getDate() + ' ~ ' + (e.getMonth() + 1) + '/' + e.getDate() + '</span></h3>';
-    win.filter((ds) => ds >= ymd(s) && ds <= ymd(e)).forEach((ds) => {
+    win.filter((ds) => ds >= ymd(s) && ds <= ymd(e)).reverse().forEach((ds) => {
       h += miDayHead(ds, 'hw', miMD(miParse(ds)) + ' 제출');
       const c = miStore.hw[ds];
       if (!c) { h += '<p class="muted mi-empty">' + (mi.busy === 'hw' ? '<span class="spin"></span>불러오고 있어요' : '아직 안 불러왔어요. 새로고침을 눌러 주세요.') + '</p>'; return; }

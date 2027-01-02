@@ -57,6 +57,12 @@ if os.environ.get('STATUS_ONLY') == 'true':
     for r in call('GET', f'/v1/reviewSubmissions?filter[app]={APP_ID}&limit=5')['data']:
         a = r['attributes']
         print('심사 제출:', a.get('state'), '/ 제출:', a.get('submittedDate'))
+    for b in call('GET', f'/v1/builds?filter[app]={APP_ID}&sort=-uploadedDate&limit=4')['data']:
+        d = call('GET', f"/v1/builds/{b['id']}/buildBetaDetail")['data']['attributes']
+        print('빌드:', b['attributes']['version'], b['attributes']['processingState'], '/ 내부:', d.get('internalBuildState'), '/ 외부:', d.get('externalBuildState'))
+    for g in call('GET', f'/v1/betaGroups?filter[app]={APP_ID}&limit=10')['data']:
+        bs = call('GET', f"/v1/betaGroups/{g['id']}/builds?limit=200&fields[builds]=version")['data']
+        print('그룹:', g['attributes'].get('name'), '/ 내부:', g['attributes'].get('isInternalGroup'), '/ 모든 빌드:', g['attributes'].get('hasAccessToAllBuilds'), '/ 빌드:', sorted(int(b['attributes']['version']) for b in bs)[-4:])
     raise SystemExit(0)
 
 # ---- 고칠 수 있는 버전 찾기(없으면 VERSION으로 새로 만들기)

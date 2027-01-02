@@ -325,3 +325,5 @@ label.f input[type="time"]::-webkit-date-and-time-value, label.f input[type="dat
 .mi-empty { margin: 0 4px; font-size: 14px; }
 .mi-tag { font-size: 13px; font-weight: 700; padding: 3px 8px; border-radius: 999px; white-space: nowrap; }
 .mi-pg { color: #C2410C; background: #FFF1E6; border-radius: 4px; padding: 0 3px; font-weight: 800; }
+.spin { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; border: 2px solid #E4DDD3; border-top-color: #8A4B1F; border-radius: 50%; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

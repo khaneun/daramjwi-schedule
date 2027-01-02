@@ -1145,14 +1145,15 @@ async function miFetchHw(fromDs) {
   for (let d = new Date(p[0], p[1] - 1, 1); d <= end; d.setMonth(d.getMonth() + 1)) months.push([d.getFullYear(), d.getMonth() + 1]);
   const [l0, l1, ...cals] = await Promise.all([miPage('go=homework.list&mid=41&start=0'), miPage('go=homework.list&mid=41&start=10')]
     .concat(months.map(([y, m]) => miPage('go=homework.cal&mid=41&year=' + y + '&month=' + m))));
-  const list = miParseHwList(l0).concat(miParseHwList(l1));
+  const list = miParseHwList(l0).concat(miParseHwList(l1)).map((h, i) => Object.assign(h, { ord: i })); // 사이트 목록 순서 = 최신부터
   const cal = cals.flatMap((doc, i) => miParseCal(doc, months[i][0], months[i][1]));
   // 과목마다 최신 숙제부터 달력의 최신 제출일과 짝지어요
   const bySubj = {};
   list.forEach((h) => { (bySubj[miNorm(h.subject)] = bySubj[miNorm(h.subject)] || []).push(h); });
   const out = {};
   Object.keys(bySubj).forEach((k) => {
-    const hs = bySubj[k].sort((a, b) => b.week - a.week);
+    // 새 학기·새해에는 Week 번호가 1부터 다시 시작해서, 번호가 아니라 목록 순서(최신부터)로 짝지어요
+    const hs = bySubj[k].sort((a, b) => a.ord - b.ord);
     const ds = cal.filter((c) => c.subject === k).map((c) => c.date).sort((a, b) => b - a);
     hs.forEach((h, i) => { if (!ds[i]) return; const key = ymd(ds[i]); (out[key] = out[key] || []).push({ week: h.week, subject: h.subject, time: h.time, teacher: h.teacher, text: h.text, test: h.test }); });
   });
@@ -1236,7 +1237,7 @@ function miRich(text) {
 }
 function miDayHead(ds, v, label) {
   const busy = mi.busy === v + '|' + ds;
-  return '<div class="mi-day' + (ds === ymd(new Date()) ? ' today' : '') + '"><span>' + label + '</span><button class="mini mi-re" data-act="miRe" data-v="' + v + '|' + ds + '"' + (mi.busy ? ' disabled' : '') + '>' + (busy ? '불러오는 중…' : '↻ 새로고침') + '</button></div>';
+  return '<div class="mi-day' + (ds === ymd(new Date()) ? ' today' : '') + '"><span>' + label + '</span><button class="mini mi-re" data-act="miRe" data-v="' + v + '|' + ds + '"' + (mi.busy ? ' disabled' : '') + '>' + (busy ? '<span class="spin"></span>불러오는 중' : '↻ 새로고침') + '</button></div>';
 }
 function miHwHTML() {
   const win = miWindow(); const mon = miMonday(new Date());
@@ -1247,7 +1248,7 @@ function miHwHTML() {
     win.filter((ds) => ds >= ymd(s) && ds <= ymd(e)).forEach((ds) => {
       h += miDayHead(ds, 'hw', miMD(miParse(ds)) + ' 제출');
       const c = miStore.hw[ds];
-      if (!c) { h += '<p class="muted mi-empty">' + (mi.busy === 'hw' ? '불러오고 있어요…' : '아직 안 불러왔어요. 새로고침을 눌러 주세요.') + '</p>'; return; }
+      if (!c) { h += '<p class="muted mi-empty">' + (mi.busy === 'hw' ? '<span class="spin"></span>불러오고 있어요' : '아직 안 불러왔어요. 새로고침을 눌러 주세요.') + '</p>'; return; }
       if (!c.items.length) { h += '<p class="muted mi-empty">숙제가 없어요' + (ds > ymd(new Date()) ? ' (아직 안 올라왔을 수 있어요)' : '') + '</p>'; return; }
       c.items.forEach((x) => {
         h += '<div class="box mi-card"><div class="mi-head">' + miTag(x.subject) + (x.test ? '<span class="mi-tag" style="background:#FDE4E1;color:#A12A1C">시험</span>' : '') + '<span class="muted">' + esc([x.time, x.teacher, 'Week ' + x.week].filter(Boolean).join(' · ')) + '</span></div><div class="mi-text">' + miRich(x.text) + '</div></div>';
@@ -1258,7 +1259,7 @@ function miHwHTML() {
 }
 function miRepHTML() {
   const rows = Object.values(miStore.rep).sort((a, b) => b.date.localeCompare(a.date) || a.subject.localeCompare(b.subject));
-  if (!rows.length) return '<p class="muted">' + (mi.busy ? '데일리 리포트를 불러오고 있어요…' : '아직 불러온 데일리 리포트가 없어요.') + '</p>';
+  if (!rows.length) return '<p class="muted">' + (mi.busy ? '<span class="spin"></span>데일리 리포트를 불러오고 있어요' : '아직 불러온 데일리 리포트가 없어요.') + '</p>';
   let h = ''; let last = '';
   rows.forEach((r) => {
     if (r.date !== last) { h += miDayHead(r.date, 'rep', miMD(miParse(r.date))); last = r.date; }
@@ -1284,10 +1285,10 @@ function miHTML() {
   if (!mi.busy && !mi.err && miNeedsAuto(mi.view)) setTimeout(() => miLoad(mi.view), 0);
   let h = '<div class="row2"><button class="btn' + (mi.view === 'hw' ? ' cur' : '') + '" data-act="miView" data-v="hw">숙제 (월·금)</button><button class="btn' + (mi.view === 'rep' ? ' cur' : '') + '" data-act="miView" data-v="rep">데일리 리포트</button></div>';
   const at = miStore.at[mi.view];
-  h += '<p class="muted" style="font-size:13px;margin:0">' + (mi.busy === mi.view ? '새 내용을 확인하고 있어요…' : at ? '한 번 불러온 내용은 이 폰에 저장돼요. 바뀐 게 있으면 날짜 옆 ↻를 눌러 주세요.' : '') + '</p>';
+  h += '<p class="muted" style="font-size:13px;margin:0">' + (mi.busy === mi.view ? '<span class="spin"></span>새 내용을 확인하고 있어요' : at ? '한 번 불러온 내용은 이 폰에 저장돼요. 바뀐 게 있으면 날짜 옆 ↻를 눌러 주세요.' : '') + '</p>';
   if (mi.err) h += '<p style="color:#A12A1C;margin:0">' + esc(mi.err) + '</p>';
   h += mi.view === 'hw' ? miHwHTML() : miRepHTML();
-  if (mi.view === 'rep') h += '<button class="btn dashed" style="margin-top:8px" data-act="miRe" data-v="rep"' + (mi.busy ? ' disabled' : '') + '>새 리포트 확인</button>';
+  h += '<button class="btn dashed" style="margin-top:8px" data-act="miRe" data-v="' + mi.view + '"' + (mi.busy ? ' disabled' : '') + '>' + (mi.busy === mi.view ? '<span class="spin"></span>확인하는 중' : mi.view === 'rep' ? '새 리포트 확인' : '숙제 전체 다시 불러오기') + '</button>';
   h += '<p class="muted" style="font-size:13px;margin-top:12px">계정: ' + esc(mi.acc.id || '') + ' · <button class="ghostbtn" style="border:none;background:none;color:#6B5E55;text-decoration:underline;padding:0;font-size:13px" data-act="miForget">계정 지우기</button></p>';
   return h;
 }

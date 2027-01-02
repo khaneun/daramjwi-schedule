@@ -1,25 +1,40 @@
 import Foundation
+import Security
 
 /// 워치 앱과 시계 화면 작은 칸이 같이 쓰는 저장소.
 /// 가족 코드가 있으면 가족 데이터를 인터넷에서 직접 받아 와서, 아이폰이 옆에 없어도 보여요.
 enum FamilyStore {
-    static let group = "group.com.khaneun.daramjwi"
     static let base = "https://squirrel-schedule-default-rtdb.asia-southeast1.firebasedatabase.app/families/"
-    static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
 
-    static var code: String {
-        get { defaults.string(forKey: "code") ?? "" }
-        set { defaults.set(newValue, forKey: "code") }
-    }
+    /// 가족 코드
+    static var code: String { get { text("code") } set { write("code", Data(newValue.utf8)) } }
     /// 아이폰이 알려 준 코드
-    static var phoneCode: String {
-        get { defaults.string(forKey: "phoneCode") ?? "" }
-        set { defaults.set(newValue, forKey: "phoneCode") }
-    }
-    static var updatedAt: Double { defaults.double(forKey: "updatedAt") }
+    static var phoneCode: String { get { text("phoneCode") } set { write("phoneCode", Data(newValue.utf8)) } }
+    static var updatedAt: Double { Double(text("updatedAt")) ?? 0 }
     static var lastOK: Date? {
-        get { defaults.object(forKey: "lastOK") as? Date }
-        set { defaults.set(newValue, forKey: "lastOK") }
+        get { Double(text("lastOK")).map { Date(timeIntervalSince1970: $0) } }
+        set { write("lastOK", Data(String(newValue?.timeIntervalSince1970 ?? 0).utf8)) }
+    }
+
+    // 워치 앱과 시계 화면 칸이 같이 볼 수 있는 키체인에 둬요 (Apple 쪽에 따로 등록할 것이 없어요)
+    private static func query(_ key: String) -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "daramjwi", kSecAttrAccount as String: key,
+         kSecAttrAccessGroup as String: "86CW6P2ZF6.com.khaneun.daramjwi.shared"]
+    }
+    private static func read(_ key: String) -> Data? {
+        var q = query(key); q[kSecReturnData as String] = true
+        var out: CFTypeRef?
+        return SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess ? out as? Data : nil
+    }
+    private static func text(_ key: String) -> String { read(key).flatMap { String(data: $0, encoding: .utf8) } ?? "" }
+    @discardableResult
+    private static func write(_ key: String, _ value: Data) -> Bool {
+        // 워치가 잠겨 있어도 시계 화면 칸이 읽을 수 있게
+        let set: [String: Any] = [kSecValueData as String: value, kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlock]
+        var st = SecItemUpdate(query(key) as CFDictionary, set as CFDictionary)
+        if st == errSecItemNotFound { st = SecItemAdd(query(key).merging(set) { $1 } as CFDictionary, nil) }
+        if st != errSecSuccess { print("저장 실패 \(key): \(st)") }
+        return st == errSecSuccess
     }
 
     static func clean(_ s: String) -> String { s.uppercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) } }
@@ -27,9 +42,9 @@ enum FamilyStore {
     static func load() -> Schedule? {
         #if DEBUG
         // 미리보기 그림을 찍을 때만 쓰는 예시 일정
-        if let p = ProcessInfo.processInfo.environment["DEMO_DATA"], let raw = FileManager.default.contents(atPath: p), let v = parse(raw) { return Schedule(data: v.data) }
+        if let p = ProcessInfo.processInfo.environment["DEMO_DATA"], let raw = FileManager.default.contents(atPath: p), let v = parse(raw) { save(v.data, updatedAt: v.updatedAt) }
         #endif
-        guard let raw = defaults.data(forKey: "data"), let d = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return nil }
+        guard let raw = read("data"), let d = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] else { return nil }
         return Schedule(data: d)
     }
 
@@ -46,10 +61,9 @@ enum FamilyStore {
         for k in ["schedule", "events"] { if let v = d[k] { keep[k] = v } }
         keep["settings"] = ["kidName": Schedule.str((d["settings"] as? [String: Any])?["kidName"])]
         guard let raw = try? JSONSerialization.data(withJSONObject: keep, options: [.sortedKeys]) else { return false }
-        defaults.set(updatedAt, forKey: "updatedAt")
-        if raw == defaults.data(forKey: "data") { return false }
-        defaults.set(raw, forKey: "data")
-        return true
+        write("updatedAt", Data(String(updatedAt).utf8))
+        if raw == read("data") { return false }
+        return write("data", raw)
     }
 
     enum Fetched { case changed, same, notFound, offline }

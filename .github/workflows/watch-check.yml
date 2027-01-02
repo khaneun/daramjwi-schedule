@@ -45,7 +45,7 @@ jobs:
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
-            CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error|warning: .*[Ww]atch|BUILD" "$RUNNER_TEMP/build.log" | head -60; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error|warning: .*[Ww]atch|BUILD" "$RUNNER_TEMP/build.log" | head -60; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           A="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
           ls "$A/Watch/WatchApp.app" "$A/Watch/WatchApp.app/PlugIns"
           [ -f "$A/Watch/WatchApp.app/sq-walk.png" ]
@@ -72,7 +72,7 @@ jobs:
             xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" >/dev/null
             xcrun simctl install "$U" "$W"
             sleep 15
-            shot "$U" "$N" out; shot "$U" "$N" moving; shot "$U" "$N" link
+            shot "$U" "$N" link; shot "$U" "$N" out; shot "$U" "$N" moving
             if [ "$N" = big ]; then shot "$U" "$N" gap; shot "$U" "$N" done; shot "$U" "$N" out face; fi
             xcrun simctl shutdown "$U"
           done < "$RUNNER_TEMP/devs"

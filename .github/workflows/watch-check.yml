@@ -48,6 +48,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error|warning: .*[Ww]atch|BUILD" "$RUNNER_TEMP/build.log" | head -60; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
           A="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
           ls "$A/Watch/WatchApp.app" "$A/Watch/WatchApp.app/PlugIns"
+          [ -f "$A/Watch/WatchApp.app/sq-walk.png" ]
       - name: 미리보기 그림
         run: |
           W="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app/Watch/WatchApp.app"

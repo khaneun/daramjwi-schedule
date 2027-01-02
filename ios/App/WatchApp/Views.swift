@@ -4,6 +4,16 @@ extension Font {
     static func squirrel(_ size: CGFloat) -> Font { .custom("PoorStory-Regular", size: size) }
 }
 
+/// 앱 안에 파일로 들어 있는 다람쥐 그림 (웹앱과 같은 파일을 써요)
+struct Squirrel: View {
+    var name: String
+    var body: some View {
+        if let p = Bundle.main.path(forResource: name, ofType: "png"), let ui = UIImage(contentsOfFile: p) {
+            Image(uiImage: ui).resizable().scaledToFit().accessibilityHidden(true)
+        } else { Color.clear }
+    }
+}
+
 struct RootView: View {
     @EnvironmentObject private var model: WatchModel
 
@@ -57,11 +67,13 @@ struct NowView: View {
             .frame(width: g.size.width, height: g.size.height, alignment: .center)
         }
         .padding(.horizontal, 4)
+        .padding(.bottom, 8)
+        .ignoresSafeArea(edges: .bottom)
     }
 
     private func card(_ u: CGFloat) -> some View {
         HStack(spacing: 6 * u) {
-            Image(status.pic + ".png").resizable().scaledToFit().frame(width: 58 * u, height: 58 * u).accessibilityHidden(true)
+            Squirrel(name: status.pic).frame(width: 64 * u, height: 64 * u)
             VStack(alignment: .leading, spacing: 2 * u) {
                 Text(label).font(.squirrel(14 * u)).lineLimit(1).minimumScaleFactor(0.6)
                 Text(status.place).font(.squirrel(29 * u)).lineLimit(2).minimumScaleFactor(0.5)
@@ -111,7 +123,7 @@ struct LinkView: View {
                     Text(model.offline ? "지금은 인터넷이 안 돼서 마지막으로 받은 일정을 보여 줘요." : model.lastOK.map { "마지막 확인 " + Self.time($0) } ?? "일정을 받아 오는 중이에요.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else {
-                    Image("squirrel.png").resizable().scaledToFit().frame(height: 48).accessibilityHidden(true)
+                    Squirrel(name: "squirrel").frame(height: 48)
                     Text("아이폰의 다람쥐 스케줄 앱을 한 번 열면 저절로 연결돼요.").font(.squirrel(17)).multilineTextAlignment(.center)
                     Text("아이폰 없이 쓰는 워치는 가족 코드를 넣어 주세요.").font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 }

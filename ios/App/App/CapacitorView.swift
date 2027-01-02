@@ -21,6 +21,7 @@ class AppBridgeViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(LeaveAlarmPlugin())
         bridge?.registerPluginInstance(SpeakPlugin())
         bridge?.registerPluginInstance(MiAcademyPlugin())
+        bridge?.registerPluginInstance(WatchLinkPlugin())
         // 화면이 확대된 채로 남지 않게: 확대 막기 + 키보드가 닫히면 원래 크기로
         if let sv = webView?.scrollView {
             sv.minimumZoomScale = 1

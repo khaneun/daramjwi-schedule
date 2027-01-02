@@ -164,7 +164,7 @@ function load() {
 function save(fromRemote) {
   localStorage.setItem(STORE_KEY, JSON.stringify(data));
   if (!fromRemote) { localStorage.setItem(SYNC_AT_KEY, String(Date.now())); schedulePush(); }
-  alarmSyncSoon();
+  alarmSyncSoon(); watchSendSoon();
 }
 
 /* ---------- 가족 연동 (Firebase Realtime Database, REST) ----------
@@ -562,6 +562,16 @@ async function alarmSync(force, extra) {
   alarmState.busy = false;
   if (ui.tab === 'parent' && ui.pSeg === 'settings' && !ui.form) render();
 }
+/* ---------- 애플워치 ----------
+   이 아이폰과 연결된 워치에 일정과 가족 코드를 보내요 (ios/App/App/WatchLink.swift). 워치 화면 규칙은 ios/App/WatchShared/Schedule.swift */
+function watchSendSoon() { clearTimeout(watchSendSoon.t); watchSendSoon.t = setTimeout(watchSend, 1500); }
+function watchSend() {
+  if (!nativeAlarm() || loadFailed) return;
+  const json = JSON.stringify({ schedule: data.schedule, events: data.events, settings: { kidName: data.settings.kidName } });
+  const sig = famCode() + json; if (sig === watchSend.sig) return;
+  watchSend.sig = sig;
+  window.Capacitor.nativePromise('WatchLink', 'send', { code: famCode(), data: json, updatedAt: localAt() }).catch(() => { watchSend.sig = ''; });
+}
 function alarmBoxHTML() {
   const on = alarmOn(); const next = upcomingAlarms(new Date(), 7);
   let st;
@@ -930,7 +940,7 @@ const act = {
   delE: (v) => { const r = data.events.find((x) => x.id === v); if (!r || !confirm('"' + r.title + '" 일정을 지울까요?')) return; data.events = data.events.filter((x) => x.id !== v); save(); render(); toast('일정을 지웠어요'); },
   syncNew: async () => {
     const c = newCode(); localStorage.setItem(SYNC_CODE_KEY, c); localStorage.setItem(SYNC_AT_KEY, String(Date.now()));
-    await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();
+    watchSendSoon(); await push(); toast(sync.status === 'ok' ? '가족 코드를 만들었어요' : '인터넷 연결을 확인해 주세요'); render();
   },
   syncJoin: async () => {
     const c = field('famCodeIn').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -945,7 +955,7 @@ const act = {
     } catch (e) { toast('인터넷 연결을 확인해 주세요'); }
   },
   syncNow: async () => { await pull(); if (sync.status === 'ok') push(); rollWeek(); render(); },
-  syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; render(); },
+  syncOff: () => { if (!confirm('이 폰의 가족 연동을 끊을까요? 이 폰의 내용은 그대로 남아요.')) return; localStorage.removeItem(SYNC_CODE_KEY); sync.status = ''; watchSendSoon(); render(); },
   setPlace: () => { const v = field('placeSel'); if (!PLACES[v] || v === data.settings.place) return; data.settings.place = v; save(); loadWeather(true); toast(v + ' 날씨로 바꿨어요'); },
   poke: () => { if (ui.poke) return; ui.poke = POKES[Math.floor(Math.random() * POKES.length)]; render(); setTimeout(() => { ui.poke = null; render(); }, 1400); },
   delForm: () => {
@@ -1397,7 +1407,7 @@ if (!localStorage.getItem(STORE_KEY)) {
 setInterval(() => { if (famCode() && !document.hidden) pullAndRender(); }, 15000);
 setInterval(() => { if (!document.hidden) loadWeather(); }, 5 * 60000);
 loadWeather();
-alarmSync(false);
+alarmSync(false); watchSendSoon();
 setInterval(() => { if (rollWeek()) render(); if (ui.tab === 'kid' && ui.kidTab === 'now' && !ui.sel && !ui.form && !ui.celebrate && !drag) render(); }, 20000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { rollWeek(); loadWeather(); alarmSync(false); if (famCode()) pullAndRender(); } if (!document.hidden && ui.tab === 'kid' && !ui.form) render(); });
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});

@@ -1,0 +1,78 @@
+name: 워치 앱 확인 (빌드, 계산 비교, 미리보기 그림)
+
+on:
+  push:
+    branches: [claude/project-thread-iiasng]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: watch-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: 최신 Xcode 고르기
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          xcodebuild -version
+          # 예시 화면의 시계가 낮 시간(15시쯤)으로 보이게
+          H=$(( (10#$(date -u +%H) - 15 + 24) % 24 )); [ $H -gt 12 ] && Z="Etc/GMT-$((24 - H))" || Z="Etc/GMT+$H"; [ $H -eq 0 ] && Z=GMT
+          sudo ln -sf "/usr/share/zoneinfo/$Z" /etc/localtime; echo "TZ=$Z" >> "$GITHUB_ENV"
+      - name: 계산이 아이폰 앱과 같은지
+        run: |
+          node scripts/watch-vectors.js > "$RUNNER_TEMP/v.json"
+          swiftc -parse-as-library ios/App/WatchShared/Schedule.swift scripts/watch-check.swift -o "$RUNNER_TEMP/check"
+          "$RUNNER_TEMP/check" "$RUNNER_TEMP/v.json"
+      - name: 준비
+        run: |
+          npm ci
+          node scripts/copy-web.js
+          npx cap sync ios
+          mkdir -p ios/App/CapApp-SPM/symlinks
+          [ -e ios/App/CapApp-SPM/symlinks/capacitor-ios ] || ln -s ../../../../node_modules/@capacitor/ios ios/App/CapApp-SPM/symlinks/capacitor-ios
+      - name: 아이폰 앱 + 워치 앱 빌드 (시뮬레이터)
+        run: |
+          set -o pipefail
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- build > "$RUNNER_TEMP/build.log" 2>&1 || { grep -E "error|warning: .*[Ww]atch|BUILD" "$RUNNER_TEMP/build.log" | head -60; tail -30 "$RUNNER_TEMP/build.log"; exit 1; }
+          A="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app"
+          ls "$A/Watch/WatchApp.app" "$A/Watch/WatchApp.app/PlugIns"
+          [ -f "$A/Watch/WatchApp.app/sq-walk.png" ]
+      - name: 미리보기 그림
+        run: |
+          W="$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator/App.app/Watch/WatchApp.app"
+          xcrun simctl list devices available | grep -i watch
+          node -e '
+            const l = Object.entries(JSON.parse(require("child_process").execSync("xcrun simctl list devices available -j")).devices).filter(([k]) => /watchOS/.test(k)).sort((a, b) => a[0].localeCompare(b[0], "en", { numeric: true })).pop()[1];
+            const p = (r) => (l.find((d) => r.test(d.name)) || l[0]); const big = p(/46mm|45mm/), small = p(/40mm|41mm|42mm/);
+            console.log(big.udid + " big\n" + small.udid + " small");' > "$RUNNER_TEMP/devs"
+          cat "$RUNNER_TEMP/devs"
+          shot() { # 기기 이름 상태 [칸]
+            [ "$3" = link ] || node scripts/watch-demo.js "$3" > "$RUNNER_TEMP/$3.json"
+            xcrun simctl terminate "$1" com.khaneun.daramjwi.watchkitapp 2>/dev/null || true
+            if [ "$3" = link ]; then xcrun simctl launch "$1" com.khaneun.daramjwi.watchkitapp
+            elif [ -n "$4" ]; then SIMCTL_CHILD_DEMO_DATA="$RUNNER_TEMP/$3.json" SIMCTL_CHILD_DEMO_FACE=1 xcrun simctl launch "$1" com.khaneun.daramjwi.watchkitapp
+            else SIMCTL_CHILD_DEMO_DATA="$RUNNER_TEMP/$3.json" xcrun simctl launch "$1" com.khaneun.daramjwi.watchkitapp; fi
+            sleep 8
+            xcrun simctl io "$1" screenshot "$RUNNER_TEMP/s.png" >/dev/null 2>&1
+            echo "SHOT $2-$3$4 $(base64 -i "$RUNNER_TEMP/s.png" | tr -d '\n')"
+          }
+          while read -r U N; do
+            xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" >/dev/null
+            xcrun simctl install "$U" "$W"
+            sleep 15
+            shot "$U" "$N" link; shot "$U" "$N" out; shot "$U" "$N" moving
+            if [ "$N" = big ]; then shot "$U" "$N" gap; shot "$U" "$N" done; shot "$U" "$N" out face; fi
+            xcrun simctl shutdown "$U"
+          done < "$RUNNER_TEMP/devs"

@@ -9,6 +9,10 @@ on:
         description: "TestFlight(App Store Connect)에 올리기"
         type: boolean
         default: true
+      sign_only:
+        description: "서명까지만 확인 (올리지 않음, 위 '올리기'도 켜져 있어야 해요)"
+        type: boolean
+        default: false
       runner:
         description: "맥 빌드 서버 (macos-15가 붐비면 macos-15-intel 또는 macos-26)"
         type: choice
@@ -50,7 +54,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \
-            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS Simulator' \
             CODE_SIGNING_ALLOWED=NO build | tail -40
 
       - name: 앱 만들기 (Archive, 서명은 올릴 때 Apple 클라우드에서)
@@ -74,6 +78,11 @@ jobs:
             DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_STYLE=Automatic MARKETING_VERSION="$APP_VERSION" \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" | tail -60
+          # 워치 앱과 시계 화면 칸이 일정을 같이 쓰려면(키체인 공유) 권한 표시가 있어야 해요.
+          # 위에서 서명 없이 만들기 때문에, 권한만 임시 서명으로 붙여 두면 아래 단계에서 Apple 서명으로 바뀌어요.
+          W="$RUNNER_TEMP/App.xcarchive/Products/Applications/App.app/Watch/WatchApp.app"
+          codesign --force --sign - --entitlements ios/App/WatchWidgets/WatchWidgets.entitlements "$W/PlugIns/WatchWidgets.appex"
+          codesign --force --sign - --entitlements ios/App/WatchApp/WatchApp.entitlements "$W"
 
       - name: App Store Connect에 올리기
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.upload }}
@@ -84,7 +93,7 @@ jobs:
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>${{ inputs.sign_only && 'export' || 'upload' }}</string>
             <key>teamID</key><string>${TEAM_ID}</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -94,4 +103,10 @@ jobs:
             -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" | tail -60
+          if [ "${{ inputs.sign_only }}" = true ]; then
+            cd "$RUNNER_TEMP/export" && unzip -q *.ipa -d x
+            for b in x/Payload/App.app x/Payload/App.app/Watch/WatchApp.app x/Payload/App.app/Watch/WatchApp.app/PlugIns/WatchWidgets.appex; do
+              echo "== $b"; codesign -d --entitlements - "$b" 2>/dev/null | grep -aE "application-identifier|shared" ; done
+            echo "서명 확인 끝! 올리지는 않았어요."; exit 0
+          fi
           echo "올리기 끝! (버전 $APP_VERSION) App Store Connect > TestFlight에서 10~30분 뒤 빌드가 보여요."

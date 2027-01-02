@@ -1182,6 +1182,8 @@ async function miLoadRep(onlyDs) {
   const doc = await miPage('go=grading.list&mid=40&start=0');
   const t = Array.from(doc.querySelectorAll('table')).find((x) => /Participation/.test(x.textContent));
   const rows = t ? Array.from(t.querySelectorAll('tr')).map((tr) => Array.from(tr.children)).filter((c) => c.length >= 7 && c[0].tagName === 'TD' && /^\d{4}-\d{2}-\d{2}$/.test(c[0].textContent.trim())).map(miRepRow).filter((r) => r.num) : [];
+  const keepFrom = ymd(miMonday(miParse(miWindow()[0])));
+  rows.splice(0, rows.length, ...rows.filter((r) => r.date >= keepFrom)); // 지지난주 이전은 불러오지도 않아요
   // 처음 보는 리포트, 또는 고른 날짜의 리포트만 선생님 코멘트를 불러와요
   const need = rows.filter((r) => (onlyDs ? r.date === onlyDs : !(miStore.rep[r.num] && miStore.rep[r.num].grades)));
   for (let i = 0; i < need.length; i += 3) {
@@ -1189,8 +1191,8 @@ async function miLoadRep(onlyDs) {
   }
   rows.forEach((r) => { if (!miStore.rep[r.num] || need.includes(r)) miStore.rep[r.num] = r; });
   if (onlyDs) Object.keys(miStore.rep).forEach((n) => { if (miStore.rep[n].date === onlyDs && !rows.some((r) => r.num === n)) delete miStore.rep[n]; });
-  // 6주보다 오래된 리포트는 정리
-  const cut = new Date(); cut.setDate(cut.getDate() - 42); const cutDs = ymd(cut);
+  // 지지난주 이전 리포트는 정리 (숙제와 같이 지난주 월요일부터만 남겨요)
+  const cutDs = keepFrom;
   Object.keys(miStore.rep).forEach((n) => { if (miStore.rep[n].date < cutDs) delete miStore.rep[n]; });
   if (!onlyDs) miStore.at.rep = Date.now();
   miSave();
